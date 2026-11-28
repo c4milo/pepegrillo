@@ -135,6 +135,21 @@ A step that you skip costs days.
   - Count at two round counts, and take the difference to remove the cost of setup.
   - The cheapest kind gives the base cost. The excess of each other kind gives its part.
   - For example, a number cost 126 instructions against 35 for a baseline, on an M1 Pro.
+- Where a machine gives no counters and no sampler, as a container often does, count the
+  instructions of each function under an emulator. Valgrind's callgrind counts them in user mode.
+  - Count the load alone. Start the program with `--instr-atstart=no`, send a warm-up, and switch
+    the count on and off around the load with `callgrind_control -i`.
+  - Valgrind does not follow the completions of io_uring. A program that waits on a ring never
+    answers under it. Run the program on its other backend: a seccomp filter that refuses
+    `io_uring_setup` answers as the default profile of a container does.
+  - Valgrind decodes no AVX-512. Build the program for a CPU model without it, such as
+    `x86_64_v3`.
+  - The emulator slows the program, and the program's peers keep their speed. So the events that
+    one turn of the program's loop holds change from run to run. Two runs of one load differed by
+    2% to 4%. Pace the load, so that each run gives the program the same turns, and require two
+    runs to give one count before you compare two builds.
+  - These counts show where the instructions go, and they order candidates. The judge decides, as
+    it does for the filter.
 - Count what a unit costs the kernel: system calls, wakeups and context switches per unit. Get them
   from the counters or the tracepoints of the kernel. On a busy machine, a count is evidence and a
   time is not. A tracer that stops the process at every call changes the batches that it counts.
