@@ -13,10 +13,10 @@
 //! Each rule is a type that exports a `name` and a `check(context, file)`. The rule reads the path
 //! and decides whether the file is its concern.
 //!
-//! Run:  lint [--rule NAME]... PATH...
+//! Run:  lint [--rule NAME]... [--skip-directory NAME]... PATH...
 //!
-//! Every PATH is a file, or a directory walked recursively with the `skipped_directories` left
-//! out. A PATH under the working directory is read relative to it, so `zig build`'s absolute and
+//! Every PATH is a file, or a directory walked recursively with `paths.skipped_directories` left
+//! out, and each directory whose basename a `--skip-directory` names, such as `zig-pkg`. A PATH under the working directory is read relative to it, so `zig build`'s absolute and
 //! `./` paths reach the rules as `src/...` (`paths.resolve_argument`). Every regular file found is
 //! handed to every enabled rule. A `.zig` file is parsed once, and a file that does not parse is
 //! reported as a finding of the `parse` pseudo-rule. With no `--rule`, every rule runs; with one
@@ -65,9 +65,6 @@ const parse_error_len_max: usize = 512;
 /// and the reason. A longer line is cut, never an error.
 const file_error_line_len_max: usize = path_len_max + 128;
 
-/// Directories the walk does not enter: build output and version control, never hand-written.
-const skipped_directories = [_][]const u8{ ".zig-cache", "zig-out", ".git" };
-
 pub const exit_clean: u8 = 0;
 pub const exit_findings: u8 = 1;
 pub const exit_usage: u8 = 2;
@@ -94,16 +91,24 @@ pub fn Linter(comptime rules: anytype) type {
             UnknownRule,
             UnknownFlag,
             NoPaths,
+            /// A `--skip-directory` value that is no basename.
+            BadValue,
         } || Allocator.Error;
 
         /// Which rules run and which paths are walked, as read from the command line.
         pub const Options = struct {
             enabled: [rules.len]bool = @splat(true),
+            /// The basenames of the directories the walk leaves out beside
+            /// `paths.skipped_directories`.
+            skipped: []const []const u8 = &.{},
             paths: []const []const u8 = &.{},
         };
 
         context: report.Context,
         enabled: [rules.len]bool = @splat(true),
+        /// The basenames of the directories the walk leaves out beside
+        /// `paths.skipped_directories`.
+        skipped: []const []const u8 = &.{},
         files_seen: usize = 0,
         file_errors: usize = 0,
         /// Set by the tests so a passing run writes nothing. `main` leaves it false.
@@ -112,8 +117,21 @@ pub fn Linter(comptime rules: anytype) type {
         /// absolute PATH absolute.
         working_directory: []const u8 = "",
 
-        pub fn main(init: std.process.Init) !void {
-            return run_main(rules, init);
+        /// The entry point a project forwards. Its parameter is not `init`, the name of the call
+        /// below.
+        pub fn main(process: std.process.Init) !void {
+            return run_main(rules, process);
+        }
+
+        /// The driver of one run over `context`, with the rules and the skipped directories that
+        /// `options` names.
+        pub fn init(context: report.Context, options: *const Options, working_directory: []const u8) Self {
+            return .{
+                .context = context,
+                .enabled = options.enabled,
+                .skipped = options.skipped,
+                .working_directory = working_directory,
+            };
         }
 
         pub fn parse_arguments(
@@ -155,15 +173,19 @@ fn parse_arguments_for(
     var any_selected = false;
     var path_list: std.ArrayList([]const u8) = .empty;
     try path_list.ensureTotalCapacity(arena, arguments.len);
+    var skipped_list: std.ArrayList([]const u8) = .empty;
+    try skipped_list.ensureTotalCapacity(arena, arguments.len);
     var index: usize = 0;
     while (index < arguments.len) : (index += 1) {
         const argument = arguments[index];
         if (std.mem.eql(u8, argument, rule_flag)) {
-            index += 1;
-            if (index >= arguments.len) return error.MissingValue;
-            const rule_name = arguments[index];
+            const rule_name = try flag_value(arguments, &index);
             selected[rule_index_in(rules, rule_name) orelse return error.UnknownRule] = true;
             any_selected = true;
+        } else if (std.mem.eql(u8, argument, paths.skip_directory_flag)) {
+            const name = try flag_value(arguments, &index);
+            if (!paths.is_directory_name(name)) return error.BadValue;
+            skipped_list.appendAssumeCapacity(name);
         } else if (std.mem.startsWith(u8, argument, "--")) {
             return error.UnknownFlag;
         } else {
@@ -172,8 +194,16 @@ fn parse_arguments_for(
     }
     if (path_list.items.len == 0) return error.NoPaths;
     if (any_selected) options.enabled = selected;
+    options.skipped = skipped_list.items;
     options.paths = path_list.items;
     return options;
+}
+
+/// The value after the flag at `index`, which moves past it.
+fn flag_value(arguments: []const []const u8, index: *usize) error{MissingValue}![]const u8 {
+    index.* += 1;
+    if (index.* >= arguments.len) return error.MissingValue;
+    return arguments[index.*];
 }
 
 fn rule_index_in(comptime rules: anytype, rule_name: []const u8) ?usize {
@@ -211,7 +241,7 @@ fn walk_directory(
     var path_buffer: [path_len_max]u8 = undefined;
     while (try walker.next(linter.context.io)) |entry| {
         switch (entry.kind) {
-            .directory => if (!is_skipped_directory(entry.basename)) {
+            .directory => if (!paths.is_skipped_directory(linter.skipped, entry.basename)) {
                 try walker.enter(linter.context.io, entry);
             },
             .file => {
@@ -290,7 +320,7 @@ pub fn write_file_error(out: *Io.Writer, path: []const u8, reason: []const u8) !
 }
 
 fn print_usage(comptime rules: anytype) void {
-    std.debug.print("usage: lint [--rule NAME]... PATH...\nrules:", .{});
+    std.debug.print("usage: lint [--rule NAME]... [--skip-directory NAME]... PATH...\nrules:", .{});
     inline for (rules) |rule| std.debug.print(" {s}", .{rule.name});
     std.debug.print("\n", .{});
 }
@@ -306,11 +336,11 @@ fn run_main(comptime rules: anytype, init: std.process.Init) !void {
         std.process.exit(exit_usage);
     };
 
-    var linter: Linter(rules) = .{
-        .context = .{ .arena = arena, .io = init.io, .findings = .{ .arena = arena } },
-        .enabled = options.enabled,
-        .working_directory = paths.canonical_working_directory(arena, init.io),
-    };
+    var linter: Linter(rules) = .init(
+        .{ .arena = arena, .io = init.io, .findings = .{ .arena = arena } },
+        &options,
+        paths.canonical_working_directory(arena, init.io),
+    );
     for (options.paths) |path| try linter.lint_path(path);
     linter.context.findings.sort();
 
@@ -351,13 +381,6 @@ fn assert_rule_name_shape(comptime rule_name: []const u8) void {
             @compileError("lint rule name is not lowercase words and hyphens: " ++ rule_name);
         }
     }
-}
-
-fn is_skipped_directory(basename: []const u8) bool {
-    for (skipped_directories) |skipped| {
-        if (std.mem.eql(u8, basename, skipped)) return true;
-    }
-    return false;
 }
 
 /// 0 when nothing was found and every file was read, else 1.

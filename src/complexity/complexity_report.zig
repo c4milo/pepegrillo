@@ -27,9 +27,6 @@ pub const path_len_max: usize = 4096;
 /// Files read per run across every PATH. One more ends the run with `error.TooManyFiles`.
 pub const files_per_run_max: usize = 65536;
 
-/// Directories the walk does not enter: build output and version control, never hand-written.
-pub const skipped_directories = [_][]const u8{ ".zig-cache", "zig-out", ".git" };
-
 /// Exit status when every declaration is at or under the threshold and every file was scored.
 pub const exit_clean: u8 = 0;
 /// Exit status when a declaration is over the threshold or a file was not scored.
@@ -44,6 +41,8 @@ pub const Options = struct {
     score_max: u32 = score_max_default,
     /// Print every declaration, highest score first, instead of only those over the threshold.
     list: bool = false,
+    /// The basenames of the directories the walk leaves out beside `paths.skipped_directories`.
+    skipped: []const []const u8 = &.{},
     paths: []const []const u8 = &.{},
 };
 
@@ -55,15 +54,18 @@ pub fn parse_arguments(arena: Allocator, arguments: []const []const u8) Argument
     var options: Options = .{};
     var path_list: std.ArrayList([]const u8) = .empty;
     try path_list.ensureTotalCapacity(arena, arguments.len);
+    var skipped_list: std.ArrayList([]const u8) = .empty;
+    try skipped_list.ensureTotalCapacity(arena, arguments.len);
     var index: usize = 0;
     while (index < arguments.len) : (index += 1) {
         const argument = arguments[index];
         if (std.mem.eql(u8, argument, max_flag)) {
-            index += 1;
-            if (index >= arguments.len) return error.MissingValue;
-            options.score_max = std.fmt.parseInt(u32, arguments[index], 10) catch {
-                return error.BadValue;
-            };
+            const value = try flag_value(arguments, &index);
+            options.score_max = std.fmt.parseInt(u32, value, 10) catch return error.BadValue;
+        } else if (std.mem.eql(u8, argument, paths.skip_directory_flag)) {
+            const name = try flag_value(arguments, &index);
+            if (!paths.is_directory_name(name)) return error.BadValue;
+            skipped_list.appendAssumeCapacity(name);
         } else if (std.mem.eql(u8, argument, list_flag)) {
             options.list = true;
         } else if (std.mem.startsWith(u8, argument, "-")) {
@@ -73,12 +75,20 @@ pub fn parse_arguments(arena: Allocator, arguments: []const []const u8) Argument
         }
     }
     if (path_list.items.len == 0) return error.NoPaths;
+    options.skipped = skipped_list.items;
     options.paths = path_list.items;
     return options;
 }
 
+/// The value after the flag at `index`, which moves past it.
+fn flag_value(arguments: []const []const u8, index: *usize) error{MissingValue}![]const u8 {
+    index.* += 1;
+    if (index.* >= arguments.len) return error.MissingValue;
+    return arguments[index.*];
+}
+
 pub fn print_usage() void {
-    std.debug.print("usage: cognitive_complexity [--max N] [--list] PATH...\n", .{});
+    std.debug.print("usage: cognitive_complexity [--max N] [--list] [--skip-directory NAME]... PATH...\n", .{});
 }
 
 /// One file the tool could not score, kept so the run reports it instead of passing silently
@@ -96,10 +106,17 @@ pub const Report = struct {
     scores: std.ArrayList(FunctionScore) = .empty,
     unscored: std.ArrayList(Unscored) = .empty,
     files_seen: usize = 0,
+    /// The basenames of the directories the walk leaves out beside `paths.skipped_directories`.
+    skipped: []const []const u8 = &.{},
     /// The canonical working directory every PATH is made relative to, so a score reads
     /// `src/...` whether `zig build` passed an absolute or a `./` path. Empty leaves an absolute
     /// PATH absolute.
     working_directory: []const u8 = "",
+
+    /// The report of one run, which walks with the directories that `options` names left out.
+    pub fn init(arena: Allocator, io: Io, options: *const Options, working_directory: []const u8) Report {
+        return .{ .arena = arena, .io = io, .skipped = options.skipped, .working_directory = working_directory };
+    }
 
     /// Scores one PATH: a file, or a directory walked recursively. A PATH that cannot be opened
     /// returns its error, which `main` reports as a usage error.
@@ -120,7 +137,7 @@ pub const Report = struct {
         var path_buffer: [path_len_max]u8 = undefined;
         while (try walker.next(self.io)) |entry| {
             switch (entry.kind) {
-                .directory => if (!is_skipped_directory(entry.basename)) {
+                .directory => if (!paths.is_skipped_directory(self.skipped, entry.basename)) {
                     try walker.enter(self.io, entry);
                 },
                 .file => if (paths.has_extension(entry.basename, paths.zig_extension)) {
@@ -162,13 +179,6 @@ pub const Report = struct {
         });
     }
 };
-
-pub fn is_skipped_directory(basename: []const u8) bool {
-    for (skipped_directories) |skipped| {
-        if (std.mem.eql(u8, basename, skipped)) return true;
-    }
-    return false;
-}
 
 /// Orders scores by path, then line, then column, so the report reads top to bottom through each
 /// file whatever order the walk visited the files in.

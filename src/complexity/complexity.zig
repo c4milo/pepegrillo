@@ -6,10 +6,11 @@
 //! }
 //! ```
 //!
-//! Run:  cognitive_complexity [--max N] [--list] PATH...
+//! Run:  cognitive_complexity [--max N] [--list] [--skip-directory NAME]... PATH...
 //!
 //! Each PATH is a file, or a directory walked recursively for `.zig` files with `.zig-cache`,
-//! `zig-out` and `.git` skipped. The tool parses each file with `std.zig.Ast`, scores every
+//! `zig-out` and `.git` skipped, and each directory whose basename a `--skip-directory` names,
+//! such as `zig-pkg`. The tool parses each file with `std.zig.Ast`, scores every
 //! function and every `test` block, and prints one line per declaration over the threshold,
 //! sorted by path and then line, in the shape `report_line.zig` defines:
 //!
@@ -126,11 +127,7 @@ pub fn main(init: std.process.Init) !void {
 
     // A PATH the caller named and the tool cannot open is a usage error, not a score: exit 2
     // with the path, rather than a stack trace.
-    var run: Report = .{
-        .arena = arena,
-        .io = init.io,
-        .working_directory = paths.canonical_working_directory(arena, init.io),
-    };
+    var run: Report = .init(arena, init.io, &options, paths.canonical_working_directory(arena, init.io));
     for (options.paths) |path| run.lint_path(path) catch |failure| {
         std.debug.print("error: cannot read '{s}': {s}\n", .{ path, @errorName(failure) });
         std.process.exit(exit_usage);
