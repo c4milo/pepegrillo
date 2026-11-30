@@ -48,6 +48,22 @@ test "parse_arguments reads --rule and paths, and defaults to every rule" {
     for (defaults.enabled) |enabled| try testing.expect(enabled);
 }
 
+test "parse_arguments reads each --skip-directory, and refuses a name that is no basename" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const parse = Linter.parse_arguments;
+    const options = try parse(arena, &.{ "--skip-directory", "zig-pkg", "src", "--skip-directory", "vendor" });
+    try testing.expectEqual(2, options.skipped.len);
+    try testing.expectEqualStrings("zig-pkg", options.skipped[0]);
+    try testing.expectEqualStrings("vendor", options.skipped[1]);
+    try testing.expectEqual(1, options.paths.len);
+    try testing.expectEqual(0, (try parse(arena, &.{"src"})).skipped.len);
+    try testing.expectError(error.MissingValue, parse(arena, &.{ "src", "--skip-directory" }));
+    try testing.expectError(error.BadValue, parse(arena, &.{ "--skip-directory", "a/zig-pkg", "src" }));
+    try testing.expectError(error.BadValue, parse(arena, &.{ "--skip-directory", "", "src" }));
+}
+
 test "parse_arguments reports usage errors" {
     var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena_state.deinit();
@@ -112,6 +128,32 @@ test "the walk visits every regular file, skips build output and .git, and joins
     try testing.expect(std.mem.endsWith(u8, findings[0].path, "/docs/design.md"));
     try testing.expectEqualStrings("zig-probe", findings[1].rule);
     try testing.expect(std.mem.startsWith(u8, findings[1].path, root));
+}
+
+test "the walk enters zig-pkg unless the run names it, at any depth" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    const source = "pub fn spin() void {}\n";
+    try tmp.dir.createDirPath(testing.io, "zig-pkg/rotor");
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "zig-pkg/rotor/loop.zig", .data = source });
+    try tmp.dir.createDirPath(testing.io, "examples/h11/zig-pkg/stdx");
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "examples/h11/zig-pkg/stdx/stdx.zig", .data = source });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "examples/h11/main.zig", .data = source });
+    var root_buffer: [driver.path_len_max]u8 = undefined;
+    const root = try std.fmt.bufPrint(&root_buffer, ".zig-cache/tmp/{s}", .{tmp.sub_path});
+
+    var every = new_linter(arena);
+    try every.lint_path(root);
+    try testing.expectEqual(3, every.files_seen);
+
+    const options = try Linter.parse_arguments(arena, &.{ "--skip-directory", "zig-pkg", root });
+    var skipping: Linter = .init(.{ .arena = arena, .io = testing.io, .findings = .{ .arena = arena } }, &options, "");
+    for (options.paths) |path| try skipping.lint_path(path);
+    try testing.expectEqual(1, skipping.files_seen);
+    try testing.expect(std.mem.endsWith(u8, skipping.context.findings.items.items[0].path, "/examples/h11/main.zig"));
 }
 
 test "lint_path on a single file runs the rules, and a missing path is a file error" {

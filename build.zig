@@ -28,6 +28,15 @@ const tool_test_roots = [_][]const u8{
     "tools/commit_lint.zig",
 };
 
+/// The tools whose walk `--skip-directory` reaches, and the directory `zig build test` tells them
+/// to leave out of a fixture: where Zig 0.16 keeps the packages a project fetched.
+const walking_tools = [_][]const u8{ "tools/lint.zig", "tools/cognitive_complexity.zig" };
+const skipped_fixture_directory = "zig-pkg";
+
+/// The exit status of a tool run that found nothing, and of one that found a file it cannot read.
+const exit_clean = 0;
+const exit_findings = 1;
+
 /// The git revision range `zig build lint-commits` checks.
 const commit_lint_range = "origin/main..HEAD";
 
@@ -55,6 +64,7 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run the lint, every unit test, and the format check");
     test_step.dependOn(add_lint_step(b, module));
+    test_step.dependOn(add_skip_directory_check(b, module));
 
     const unit_tests = b.addTest(.{ .name = "pepegrillo", .root_module = module });
     test_step.dependOn(&b.addRunArtifact(unit_tests).step);
@@ -148,6 +158,34 @@ fn add_lint_step(b: *std.Build, pepegrillo: *std.Build.Module) *std.Build.Step {
     const lint_step = b.step("lint", "Score cognitive complexity, then run the lint rules");
     lint_step.dependOn(&lint_run.step);
     return lint_step;
+}
+
+/// `zig build skip-directory-check`, which `zig build test` runs: each walking tool over a fixture
+/// whose `zig-pkg/` holds a file that does not parse. Each run must find it without
+/// `--skip-directory zig-pkg`, and find nothing with it, so the flag reaches the walk through the
+/// tool's `main`.
+fn add_skip_directory_check(b: *std.Build, pepegrillo: *std.Build.Module) *std.Build.Step {
+    const fixture = b.addWriteFiles();
+    _ = fixture.add(skipped_fixture_directory ++ "/broken.zig", "fn broken( {\n");
+    _ = fixture.add("src/spin.zig", "pub fn spin() void {}\n");
+    const step = b.step("skip-directory-check", "Check that each tool leaves out the directories a run names");
+    for (walking_tools) |root| {
+        const tool = b.addExecutable(.{
+            .name = std.fs.path.stem(root),
+            .root_module = tool_module(b, pepegrillo, root),
+        });
+        for ([_]bool{ false, true }) |skipping| {
+            const run = b.addRunArtifact(tool);
+            if (skipping) run.addArgs(&.{ "--skip-directory", skipped_fixture_directory });
+            run.addDirectoryArg(fixture.getDirectory());
+            run.expectExitCode(if (skipping) exit_clean else exit_findings);
+            // The report goes to a file, so a run that passes prints nothing.
+            _ = run.captureStdOut(.{});
+            _ = run.captureStdErr(.{});
+            step.dependOn(&run.step);
+        }
+    }
+    return step;
 }
 
 /// `zig build lint-commits` checks `commit_lint_range`. `zig build install-commit-lint` installs

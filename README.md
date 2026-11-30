@@ -23,6 +23,10 @@ own rules. It has eight tools:
 - **coverage**: runs a project's test binaries under kcov, and prints the share of lines that they
   run in each directory the project names, with a total.
 
+The lint and the complexity score walk each directory they are given and leave out `.zig-cache`,
+`zig-out` and `.git`. A project names more with `--skip-directory NAME`, such as `zig-pkg`, where
+Zig 0.16 keeps the packages a project fetched.
+
 A project states its settings in its own tool entry points. pepegrillo holds the engines and names
 no project.
 

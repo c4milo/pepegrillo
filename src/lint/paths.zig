@@ -17,6 +17,31 @@ pub const separator: u8 = '/';
 /// The extension of a Zig source file, the files the AST rules read.
 pub const zig_extension = ".zig";
 
+/// The directories every walk leaves out: build output and version control, never hand-written.
+pub const skipped_directories = [_][]const u8{ ".zig-cache", "zig-out", ".git" };
+
+/// The flag that names one more directory a walk leaves out, such as `zig-pkg`, where Zig 0.16
+/// keeps the packages a project fetched. A run may pass it more than once.
+pub const skip_directory_flag = "--skip-directory";
+
+/// Whether a walk leaves out the directory whose basename is `name`: one of
+/// `skipped_directories`, or one of `named`, the names a run passed with `skip_directory_flag`.
+pub fn is_skipped_directory(named: []const []const u8, name: []const u8) bool {
+    for (skipped_directories) |skipped| {
+        if (std.mem.eql(u8, name, skipped)) return true;
+    }
+    for (named) |skipped| {
+        if (std.mem.eql(u8, name, skipped)) return true;
+    }
+    return false;
+}
+
+/// Whether `name` is a name that `skip_directory_flag` takes: a basename, neither empty nor holding
+/// a separator. A walk compares it with each directory's basename, so a path would never match.
+pub fn is_directory_name(name: []const u8) bool {
+    return name.len > 0 and std.mem.indexOfScalar(u8, name, separator) == null;
+}
+
 pub fn has_extension(path: []const u8, extension: []const u8) bool {
     return std.mem.endsWith(u8, path, extension);
 }
@@ -155,6 +180,21 @@ pub fn resolve_argument(
 // Tests.
 
 const testing = std.testing;
+
+test "a walk leaves out the fixed directories and the ones a run names, by basename" {
+    for (skipped_directories) |skipped| try testing.expect(is_skipped_directory(&.{}, skipped));
+    try testing.expect(!is_skipped_directory(&.{}, "zig-pkg"));
+    try testing.expect(is_skipped_directory(&.{ "vendor", "zig-pkg" }, "zig-pkg"));
+    try testing.expect(!is_skipped_directory(&.{"zig-pkg"}, "src"));
+    try testing.expect(!is_skipped_directory(&.{"zig-pkg"}, "zig-pkg-old"));
+}
+
+test "a skipped directory is named by a basename alone" {
+    try testing.expect(is_directory_name("zig-pkg"));
+    try testing.expect(!is_directory_name(""));
+    try testing.expect(!is_directory_name("examples/zig-pkg"));
+    try testing.expect(!is_directory_name("zig-pkg/"));
+}
 
 test "basename, dirname and parent_basename split at the last separator" {
     try testing.expectEqualStrings("core.zig", basename("src/core/core.zig"));

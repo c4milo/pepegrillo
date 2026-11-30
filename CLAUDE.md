@@ -127,7 +127,9 @@ confirm a test fails. Report each mutation as `CAUGHT` or `NOT CAUGHT` in the co
 ## Commands
 
 - Test: `zig build test` runs the lint and the complexity score over pepegrillo itself, every unit
-  test, and the format check.
+  test, `zig build skip-directory-check`, and the format check. The check runs the lint and the
+  complexity score over a fixture with a `zig-pkg/` that does not parse, with and without
+  `--skip-directory zig-pkg`.
 - Guides: `zig build guide` installs the guides to `zig-out/docs/`, as a project's build does, and
   `zig build test` checks that the step copies each guide.
 - Commit messages: `zig build lint-commits` checks `origin/main..HEAD`; `zig build hooks` points

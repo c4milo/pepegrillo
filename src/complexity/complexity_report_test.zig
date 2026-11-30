@@ -29,6 +29,21 @@ test "parse_arguments reads --max, --list and the paths, and defaults to 15 with
     try testing.expectEqual(report.score_max_default, defaults.score_max);
     try testing.expectEqual(15, defaults.score_max);
     try testing.expect(!defaults.list);
+    try testing.expectEqual(0, defaults.skipped.len);
+}
+
+test "parse_arguments reads each --skip-directory, and refuses a name that is no basename" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const options = try parse_arguments(arena, &.{ "--skip-directory", "zig-pkg", "src", "--skip-directory", "vendor" });
+    try testing.expectEqual(2, options.skipped.len);
+    try testing.expectEqualStrings("zig-pkg", options.skipped[0]);
+    try testing.expectEqualStrings("vendor", options.skipped[1]);
+    try testing.expectEqual(1, options.paths.len);
+    try testing.expectError(error.MissingValue, parse_arguments(arena, &.{ "src", "--skip-directory" }));
+    try testing.expectError(error.BadValue, parse_arguments(arena, &.{ "--skip-directory", "a/zig-pkg", "src" }));
+    try testing.expectError(error.BadValue, parse_arguments(arena, &.{ "--skip-directory", "", "src" }));
 }
 
 test "parse_arguments rejects a missing or bad value, an unknown flag, and no paths" {
@@ -164,10 +179,10 @@ test "files not scored follow the scores, sorted by path, and fail the run" {
 }
 
 test "the walk skips build output, version control and files that are not Zig" {
-    try testing.expect(report.is_skipped_directory(".zig-cache"));
-    try testing.expect(report.is_skipped_directory("zig-out"));
-    try testing.expect(report.is_skipped_directory(".git"));
-    try testing.expect(!report.is_skipped_directory("src"));
+    try testing.expect(paths.is_skipped_directory(&.{}, ".zig-cache"));
+    try testing.expect(paths.is_skipped_directory(&.{}, "zig-out"));
+    try testing.expect(paths.is_skipped_directory(&.{}, ".git"));
+    try testing.expect(!paths.is_skipped_directory(&.{}, "src"));
 }
 
 /// Writes the fixture tree the walk tests read: one scored file, one that does not parse, a
@@ -179,7 +194,7 @@ fn write_walk_fixture(dir: Io.Dir) !void {
     try dir.writeFile(io, .{ .sub_path = "src/store/page.zig", .data = source });
     try dir.writeFile(io, .{ .sub_path = "src/store/broken.zig", .data = "fn broken( {\n" });
     try dir.writeFile(io, .{ .sub_path = "src/store/page.zig.orig", .data = "fn ( {\n" });
-    for (report.skipped_directories) |skipped| {
+    for (paths.skipped_directories) |skipped| {
         try dir.createDirPath(io, skipped);
         var path_buffer: [report.path_len_max]u8 = undefined;
         const path = try std.fmt.bufPrint(&path_buffer, "{s}/skipped.zig", .{skipped});
@@ -209,6 +224,32 @@ test "the walk scores Zig files under the root and reports a file that does not 
     try testing.expectEqual(1, run.unscored.items.len);
     try testing.expect(std.mem.endsWith(u8, run.unscored.items[0].path, "/src/store/broken.zig"));
     try testing.expectEqualStrings("ParseFailed", run.unscored.items[0].reason);
+}
+
+test "the walk enters zig-pkg unless the run names it, at any depth" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    const source = "fn f() void {}\n";
+    try tmp.dir.createDirPath(testing.io, "zig-pkg/rotor");
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "zig-pkg/rotor/loop.zig", .data = source });
+    try tmp.dir.createDirPath(testing.io, "examples/h11/zig-pkg/stdx");
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "examples/h11/zig-pkg/stdx/stdx.zig", .data = source });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "examples/h11/main.zig", .data = source });
+    var root_buffer: [report.path_len_max]u8 = undefined;
+    const root = try std.fmt.bufPrint(&root_buffer, ".zig-cache/tmp/{s}", .{tmp.sub_path});
+
+    var every: Report = .init(arena, testing.io, &.{}, "");
+    try every.walk_directory(tmp.dir, root);
+    try testing.expectEqual(3, every.files_seen);
+
+    const options = try parse_arguments(arena, &.{ "--skip-directory", "zig-pkg", root });
+    var skipping: Report = .init(arena, testing.io, &options, "");
+    try skipping.walk_directory(tmp.dir, root);
+    try testing.expectEqual(1, skipping.files_seen);
+    try testing.expect(std.mem.endsWith(u8, skipping.scores.items[0].path, "/examples/h11/main.zig"));
 }
 
 test "lint_path scores a single file and returns the error of a missing path" {
