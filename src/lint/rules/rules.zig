@@ -16,6 +16,7 @@ pub const undefined_fill = @import("undefined_fill.zig");
 pub const type_function_suffix = @import("type_function_suffix.zig");
 pub const kept_options_pointer = @import("kept_options_pointer.zig");
 pub const slow_std = @import("slow_std.zig");
+pub const fuzz_seeds = @import("fuzz_seeds.zig");
 
 test {
     _ = forbidden_references;
@@ -33,4 +34,5 @@ test {
     _ = type_function_suffix;
     _ = kept_options_pointer;
     _ = slow_std;
+    _ = fuzz_seeds;
 }
