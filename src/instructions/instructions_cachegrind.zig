@@ -153,8 +153,8 @@ fn grouped_number(text: []const u8) ?u64 {
 pub fn end_reason(arena: Allocator, term: std.process.Child.Term) !?[]const u8 {
     return switch (term) {
         .exited => |code| if (code == 0) null else try std.fmt.allocPrint(arena, "the program exited with status {d}", .{code}),
-        .signal => |signal| try std.fmt.allocPrint(arena, "the program ended on signal {d}", .{@intFromEnum(signal)}),
-        .stopped => |signal| try std.fmt.allocPrint(arena, "the program stopped on signal {d}", .{@intFromEnum(signal)}),
+        .signal => |signal| try std.fmt.allocPrint(arena, "the program ended on signal {d}", .{@backingInt(signal)}),
+        .stopped => |signal| try std.fmt.allocPrint(arena, "the program stopped on signal {d}", .{@backingInt(signal)}),
         .unknown => |value| try std.fmt.allocPrint(arena, "the program ended in a way the system reports as {d}", .{value}),
     };
 }

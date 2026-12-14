@@ -96,7 +96,7 @@ pub fn parse(arena: Allocator, text: []const u8, prefix: []const u8) !Assembly {
 
 /// Whether a symbol is a panic function.
 pub fn is_panic(name: []const u8) bool {
-    return std.ascii.indexOfIgnoreCase(name, "panic") != null;
+    return std.ascii.findIgnoreCase(name, "panic") != null;
 }
 
 /// The check sites of the function `root` and of every function it reaches. A panic function

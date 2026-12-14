@@ -410,8 +410,7 @@ fn deferred_release(
 /// The expression a `defer` or an `errdefer` runs later, or null for every other statement.
 fn deferred_expression(tree: *const Ast, statement: Node.Index) ?Node.Index {
     return switch (tree.nodeTag(statement)) {
-        .@"defer" => tree.nodeData(statement).node,
-        .@"errdefer" => tree.nodeData(statement).opt_token_and_node[1],
+        .@"defer", .@"errdefer" => tree.nodeData(statement).node,
         else => null,
     };
 }

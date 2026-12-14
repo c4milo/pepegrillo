@@ -38,7 +38,7 @@ test "file-length reads Zig files, shell scripts and the pre-push hook" {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     // A comment line parses as Zig, so the same source serves every path.
-    const long_source: [:0]const u8 = "//\n" ** 501;
+    const long_source: [:0]const u8 = harness.repeat("//\n", 501);
     for ([_][]const u8{ "src/store/page.zig", "tools/run.sh", "hooks/pre-push" }) |path| {
         const findings = try harness.run(arena, file_length, path, long_source);
         const expected = "501 lines, over the 500-line limit; split the file";

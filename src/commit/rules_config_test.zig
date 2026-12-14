@@ -6,6 +6,7 @@ const std = @import("std");
 const testing = std.testing;
 const Config = @import("config.zig").Config;
 const Findings = @import("findings.zig").Findings;
+const harness = @import("../lint/harness.zig");
 const message_model = @import("message.zig");
 const rules = @import("rules.zig");
 const rules_test = @import("rules_test.zig");
@@ -129,24 +130,24 @@ test "trailer_keys decides which final paragraph the body rules leave out" {
 
 fn with_limits(comptime base: Config, comptime limits: anytype) Config {
     var config = base;
-    inline for (std.meta.fields(@TypeOf(limits))) |field| {
-        @field(config, field.name) = @field(limits, field.name);
+    inline for (@typeInfo(@TypeOf(limits)).@"struct".field_names) |name| {
+        @field(config, name) = @field(limits, name);
     }
     return config;
 }
 
 test "subject_columns_max is the subject limit" {
     const config = comptime with_limits(letters, .{ .subject_columns_max = 20 });
-    try expect_findings_with(config, "feat: " ++ ("w" ** 14) ++ "\n", &.{});
-    try expect_findings_with(config, "feat: " ++ ("w" ** 15) ++ "\n", &.{
+    try expect_findings_with(config, "feat: " ++ harness.repeat("w", 14) ++ "\n", &.{});
+    try expect_findings_with(config, "feat: " ++ harness.repeat("w", 15) ++ "\n", &.{
         "error: subject-length: the subject is 21 columns, over the 20-column limit",
     });
 }
 
 test "body_columns_max is the body line limit" {
     const config = comptime with_limits(letters, .{ .body_columns_max = 10 });
-    try expect_findings_with(config, "feat: add x\n\n" ++ ("w" ** 10) ++ "\n", &.{});
-    try expect_findings_with(config, "feat: add x\n\n" ++ ("w" ** 11) ++ "\n", &.{
+    try expect_findings_with(config, "feat: add x\n\n" ++ harness.repeat("w", 10) ++ "\n", &.{});
+    try expect_findings_with(config, "feat: add x\n\n" ++ harness.repeat("w", 11) ++ "\n", &.{
         "error: body-line-length: line 3 is 11 columns, over the 10-column limit",
     });
 }

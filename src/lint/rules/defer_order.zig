@@ -144,12 +144,11 @@ fn is_defer(tag: Node.Tag) bool {
     };
 }
 
-/// The expression a `defer` or an `errdefer` runs later. An `errdefer` carries an optional
-/// `|payload|` token before it, so the two shapes read their expression from different fields.
+/// The expression a `defer` or an `errdefer` runs later. Zig 0.17 removed the `|payload|` of an
+/// `errdefer`, so both shapes hold their expression in the same field.
 fn deferred_expression(tree: *const Ast, statement: Node.Index) Node.Index {
     return switch (tree.nodeTag(statement)) {
-        .@"defer" => tree.nodeData(statement).node,
-        .@"errdefer" => tree.nodeData(statement).opt_token_and_node[1],
+        .@"defer", .@"errdefer" => tree.nodeData(statement).node,
         else => unreachable,
     };
 }

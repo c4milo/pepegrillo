@@ -57,7 +57,7 @@ pub fn build(b: *std.Build) void {
     const module = b.addModule("pepegrillo", .{
         .root_source_file = b.path("src/pepegrillo.zig"),
         .target = b.graph.host,
-        .optimize = .Debug,
+        .optimize = .debug,
     });
     // A project that depends on pepegrillo needs the module and nothing else.
     if (b.pkg_hash.len != 0) return;
@@ -76,7 +76,7 @@ pub fn build(b: *std.Build) void {
         test_step.dependOn(&b.addRunArtifact(tool_tests).step);
     }
 
-    const fmt = b.addFmt(.{ .paths = &(.{"build.zig"} ++ source_directories), .check = true });
+    const fmt = b.addFmt(.{ .paths = b.pathList(&(.{"build.zig"} ++ source_directories)), .check = true });
     test_step.dependOn(&fmt.step);
     b.step("fmt", "Check formatting of every Zig source").dependOn(&fmt.step);
 
@@ -128,7 +128,7 @@ fn tool_module(b: *std.Build, pepegrillo: *std.Build.Module, root: []const u8) *
     return b.createModule(.{
         .root_source_file = b.path(root),
         .target = b.graph.host,
-        .optimize = .Debug,
+        .optimize = .debug,
         .imports = &.{.{ .name = "pepegrillo", .module = pepegrillo }},
     });
 }

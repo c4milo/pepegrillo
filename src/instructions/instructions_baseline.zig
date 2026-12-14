@@ -100,22 +100,22 @@ pub fn read(arena: Allocator, io: Io, path: []const u8) !Read {
         error.FileNotFound => return .missing,
         else => return failure,
     };
-    var diagnostics: std.zon.parse.Diagnostics = .{};
-    const file = std.zon.parse.fromSliceAlloc(File, arena, source, &diagnostics, .{}) catch |failure| switch (failure) {
-        error.ParseZon => return .{ .malformed = try first_parse_error(arena, &diagnostics) },
+    var diagnostics: std.zon.parse.Diagnostics = undefined;
+    const options: std.zon.parse.Options = .{ .gpa = arena, .arena = arena, .source = source, .diagnostics = &diagnostics };
+    const file = std.zon.parse.fromSlice(File, options) catch |failure| switch (failure) {
+        error.ParseZon => return .{ .malformed = first_parse_error(&diagnostics) },
         error.OutOfMemory => return failure,
     };
     if (try check(arena, file, source)) |problem| return .{ .malformed = problem };
     return .{ .baseline = .{ .file = file, .source = source } };
 }
 
-fn first_parse_error(arena: Allocator, diagnostics: *const std.zon.parse.Diagnostics) !Problem {
-    var errors = diagnostics.iterateErrors();
-    const first = errors.next() orelse return .{ .message = "is not valid ZON" };
-    const location = first.getLocation(diagnostics);
+fn first_parse_error(diagnostics: *const std.zon.parse.Diagnostics) Problem {
+    if (diagnostics.errors.len == 0) return .{ .message = "is not valid ZON" };
+    const first = diagnostics.errors[0];
     return .{
-        .message = try std.fmt.allocPrint(arena, "{f}", .{first.fmtMessage(diagnostics)}),
-        .position = .{ .line = location.line + 1, .column = location.column + 1 },
+        .message = first.msg,
+        .position = .{ .line = first.loc.line + 1, .column = first.loc.column + 1 },
     };
 }
 
@@ -226,7 +226,7 @@ test "read tells a missing baseline from a malformed one, and points at the faul
     const missing_path = try std.fmt.allocPrint(arena, ".zig-cache/tmp/{s}/none.zon", .{tmp.sub_path});
     try testing.expect(try read(arena, testing.io, missing_path) == .missing);
     const malformed = try read_text(arena, &tmp, ".{\n    .counter = 3,\n}\n");
-    try testing.expectEqual(2, malformed.malformed.position.?.line);
+    try testing.expectEqual(report_line.Position{ .line = 2, .column = 16 }, malformed.malformed.position.?);
 }
 
 test "read refuses zero rounds, rounds past the limit, no instructions and a case counted twice" {

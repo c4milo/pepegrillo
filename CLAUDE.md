@@ -1,6 +1,6 @@
 # pepegrillo rules
 
-pepegrillo is the developer tooling a Zig 0.16 project runs from its build to hold its tree to its
+pepegrillo is the developer tooling a Zig 0.17 project runs from its build to hold its tree to its
 own rules. It holds a lint engine with generic rules a project configures, a cognitive-complexity
 scorer, a commit-message linter, a runner for TLA+ models under TLC, a runner for Lean proofs under
 lake, a check that holds benchmark cases to the instructions each operation takes, counted under
@@ -40,7 +40,7 @@ keeps reproducing them across pepegrillo versions.
 
 ## Conventions
 
-- Zig 0.16. Functions and variables are snake_case; types, and functions that return a type, are
+- Zig 0.17. Functions and variables are snake_case; types, and functions that return a type, are
   TitleCase.
 - Names spell words out: `field_section_size`, not `fss`. One-letter names only for loop indices.
   `_len` counts bytes.
