@@ -6,6 +6,7 @@
 //! re-exports every declaration here, so a rule still writes `ast.token_location`.
 
 const std = @import("std");
+const harness = @import("harness.zig");
 const Ast = std.zig.Ast;
 const Node = Ast.Node;
 
@@ -160,8 +161,8 @@ const testing = std.testing;
 /// so it outlives the tree.
 fn chain_of(expression: []const u8, out: *[chain_len_max]u8) !?[]const u8 {
     var source_buffer: [chain_len_max * 2]u8 = undefined;
-    const source = try std.fmt.bufPrintZ(&source_buffer, "const x = {s};", .{expression});
-    var tree = try Ast.parse(testing.allocator, source, .zig);
+    const source = try std.fmt.bufPrintSentinel(&source_buffer, "const x = {s};", .{expression}, 0);
+    var tree = try Ast.parse(testing.allocator, source, .{});
     defer tree.deinit(testing.allocator);
     const declaration = tree.rootDecls()[0];
     const value = tree.nodeData(declaration).opt_node_and_opt_node[1].unwrap().?;
@@ -186,7 +187,7 @@ test "chain_text returns null for a call, an index, or a literal in the chain" {
 }
 
 test "chain_text returns null for a chain longer than the buffer" {
-    const long_name = "a" ** (chain_len_max + 1);
+    const long_name = harness.repeat("a", chain_len_max + 1);
     var out: [chain_len_max]u8 = undefined;
     try testing.expectEqual(null, try chain_of(long_name, &out));
 }
@@ -216,7 +217,7 @@ test "has_prefix_at_dot stops at a dot boundary" {
 }
 
 test "token_location is 1-based" {
-    var tree = try Ast.parse(testing.allocator, "const a = 1;\nconst b = 2;", .zig);
+    var tree = try Ast.parse(testing.allocator, "const a = 1;\nconst b = 2;", .{});
     defer tree.deinit(testing.allocator);
     const second = tree.rootDecls()[1];
     const location = node_location(&tree, second);
@@ -226,7 +227,7 @@ test "token_location is 1-based" {
 
 /// Returns the imported path of the first root declaration's value.
 fn import_of(source: [:0]const u8, out: *[chain_len_max]u8) !?[]const u8 {
-    var tree = try Ast.parse(testing.allocator, source, .zig);
+    var tree = try Ast.parse(testing.allocator, source, .{});
     defer tree.deinit(testing.allocator);
     const declaration = tree.rootDecls()[0];
     const value = tree.nodeData(declaration).opt_node_and_opt_node[1].unwrap().?;

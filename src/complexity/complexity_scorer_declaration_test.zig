@@ -3,6 +3,7 @@
 //! reported rather than scored.
 
 const std = @import("std");
+const harness = @import("../lint/harness.zig");
 const Ast = std.zig.Ast;
 const testing = std.testing;
 const scorer = @import("complexity_scorer.zig");
@@ -191,8 +192,8 @@ test "a source the parser rejects is reported rather than scored" {
 const deep_levels = 65;
 
 /// A function whose body is `deep_levels` nested `if` blocks.
-const deep_source = "fn deep(a: bool) void { " ++ ("if (a) { " ** deep_levels) ++
-    ("} " ** deep_levels) ++ "}";
+const deep_source = "fn deep(a: bool) void { " ++ harness.repeat("if (a) { ", deep_levels) ++
+    harness.repeat("} ", deep_levels) ++ "}";
 
 test "a body nested 65 levels deep is scored" {
     // The if at level k adds 1+k, for k from 0 to 64: 65 * 66 / 2 = 2145.
@@ -206,8 +207,8 @@ const too_deep_levels = scorer.tree_depth_max + 88;
 test "a file nested past the tree depth outside any function is reported, not scored" {
     var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena_state.deinit();
-    const source = "const value = " ++ ("(" ** too_deep_levels) ++ "1" ++
-        (")" ** too_deep_levels) ++ ";";
+    const source = "const value = " ++ harness.repeat("(", too_deep_levels) ++ "1" ++
+        harness.repeat(")", too_deep_levels) ++ ";";
     try testing.expectError(
         error.NestingTooDeep,
         score_source(arena_state.allocator(), "src/store/page.zig", source),
@@ -218,9 +219,9 @@ test "the scorer stops at the tree depth when it walks a body on its own" {
     var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const source = "fn deep(a: bool) void { " ++ ("if (a) { " ** too_deep_levels) ++
-        ("} " ** too_deep_levels) ++ "}";
-    var tree = try Ast.parse(arena, source, .zig);
+    const source = "fn deep(a: bool) void { " ++ harness.repeat("if (a) { ", too_deep_levels) ++
+        harness.repeat("} ", too_deep_levels) ++ "}";
+    var tree = try Ast.parse(arena, source, .{});
     defer tree.deinit(arena);
     try testing.expectEqual(0, tree.errors.len);
     const scored = scorer.score_declaration(&tree, tree.rootDecls()[0]);
@@ -234,7 +235,7 @@ test "a file past functions_per_file_max is reported, and a file at it is scored
     var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const at_limit = one_function ** scorer.functions_per_file_max;
+    const at_limit = harness.repeat(one_function, scorer.functions_per_file_max);
     const scores = try score_source(arena, "src/store/page.zig", at_limit);
     try testing.expectEqual(scorer.functions_per_file_max, scores.len);
     try testing.expectError(

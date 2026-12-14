@@ -88,7 +88,6 @@ pub fn for_each_child(tree: *const Ast, node: Node.Index, visitor: anytype) void
         .mul,
         .div,
         .mod,
-        .array_mult,
         .mul_wrap,
         .mul_sat,
         .add,
@@ -179,7 +178,8 @@ pub fn for_each_child(tree: *const Ast, node: Node.Index, visitor: anytype) void
         => visitor.child(data.node_and_token[0]),
 
         .asm_output => visit_optional(visitor, data.opt_node_and_token[0]),
-        .test_decl, .@"errdefer" => visitor.child(data.opt_token_and_node[1]),
+        .test_decl => visitor.child(data.opt_token_and_node[1]),
+        .@"errdefer" => visitor.child(data.node),
         .anyframe_type => visitor.child(data.token_and_node[1]),
         .@"break", .@"continue" => visit_optional(visitor, data.opt_token_and_opt_node[1]),
 
@@ -379,7 +379,7 @@ const testing = std.testing;
 
 /// Counts every node under the root declarations of `source`.
 fn count_nodes(source: [:0]const u8) !usize {
-    var tree = try Ast.parse(testing.allocator, source, .zig);
+    var tree = try Ast.parse(testing.allocator, source, .{});
     defer tree.deinit(testing.allocator);
     const Counter = struct {
         tree: *const Ast,
@@ -397,7 +397,7 @@ fn count_nodes(source: [:0]const u8) !usize {
 /// Counts every node under the root declarations of `source`, reading parameter types as
 /// `parameter_types` says.
 fn count_nodes_reading(source: [:0]const u8, parameter_types: ParameterTypes) !usize {
-    var tree = try Ast.parse(testing.allocator, source, .zig);
+    var tree = try Ast.parse(testing.allocator, source, .{});
     defer tree.deinit(testing.allocator);
     const Counter = struct {
         tree: *const Ast,
@@ -411,6 +411,12 @@ fn count_nodes_reading(source: [:0]const u8, parameter_types: ParameterTypes) !u
     var counter: Counter = .{ .tree = &tree, .parameter_types = parameter_types };
     for (tree.rootDecls()) |declaration| counter.child(declaration);
     return counter.count;
+}
+
+test "for_each_child reaches the expression of an errdefer as it does that of a defer" {
+    const with_defer = try count_nodes("fn run() !void {\n    defer close(1);\n}");
+    const with_errdefer = try count_nodes("fn run() !void {\n    errdefer close(1);\n}");
+    try testing.expectEqual(with_defer, with_errdefer);
 }
 
 test "for_each_child reaches every node of a declaration, parameter types included" {

@@ -5,6 +5,7 @@ const Allocator = std.mem.Allocator;
 const Io = std.Io;
 const testing = std.testing;
 const report = @import("complexity_report.zig");
+const harness = @import("../lint/harness.zig");
 const paths = @import("../lint/paths.zig");
 const Report = report.Report;
 const Options = report.Options;
@@ -275,7 +276,7 @@ test "a path longer than path_len_max is reported as not scored" {
     try tmp.dir.writeFile(testing.io, .{ .sub_path = "page.zig", .data = "fn f() void {}\n" });
 
     var run: Report = .{ .arena = arena_state.allocator(), .io = testing.io };
-    const long_root = "r" ** report.path_len_max;
+    const long_root = harness.repeat("r", report.path_len_max);
     try run.walk_directory(tmp.dir, long_root);
     try testing.expectEqual(0, run.files_seen);
     try testing.expectEqual(1, run.unscored.items.len);

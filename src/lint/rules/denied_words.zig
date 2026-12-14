@@ -76,7 +76,7 @@ const LineReader = struct {
     fn check_word(self: *const LineReader, word: []const u8) !void {
         const line = self.line.text;
         var from: usize = 0;
-        while (std.ascii.indexOfIgnoreCasePos(line, from, word)) |index| : (from = index + 1) {
+        while (std.ascii.findIgnoreCasePos(line, from, word)) |index| : (from = index + 1) {
             const end = index + word.len;
             if (index > 0 and text.is_word_byte(line[index - 1])) continue;
             if (end < line.len and text.is_word_byte(line[end])) continue;
@@ -87,7 +87,7 @@ const LineReader = struct {
     fn check_domain_suffix(self: *const LineReader, suffix: []const u8) !void {
         const line = self.line.text;
         var from: usize = 0;
-        while (std.ascii.indexOfIgnoreCasePos(line, from, suffix)) |index| : (from = index + 1) {
+        while (std.ascii.findIgnoreCasePos(line, from, suffix)) |index| : (from = index + 1) {
             const end = index + suffix.len;
             if (index == 0 or !is_hostname_byte(line[index - 1])) continue;
             if (continues_hostname(line, end)) continue;

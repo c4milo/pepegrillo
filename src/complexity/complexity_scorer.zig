@@ -292,7 +292,7 @@ pub fn score_source(
     path: []const u8,
     source: [:0]const u8,
 ) ScoreError![]FunctionScore {
-    var tree = try Ast.parse(arena, source, .zig);
+    var tree = try Ast.parse(arena, source, .{});
     defer tree.deinit(arena);
     if (tree.errors.len != 0) return error.ParseFailed;
 
