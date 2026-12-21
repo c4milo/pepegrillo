@@ -109,6 +109,12 @@ A step that you skip costs days.
   2. Compare every function within the size of its symbol, with the addresses masked.
 
   Placement alone moved the same code 21 to 38% on one x86-64 core and up to 14% on another.
+- The address of data can move a count too. A vector loop that aligns its loads leaves a tail, and
+  the address of the buffer sets the length of that tail.
+  - Two counters made wider moved a 1 KiB buffer. Its UTF-8 check then took 72 more instructions
+    on `x86_64_v3`, in a scalar tail, and the code of the check did not change.
+  - To separate the layout from the change, build the old code with a field that gives it the new
+    layout. Here that build counted the same as the change.
 - Compare designs per unit of work, not per second ([#7](https://abseil.io/fast/7)). Count
   instructions per symbol, per frame, per request or per operation.
 - Some units wait on I/O, such as a request, a message or a lookup. For these units, a number is a
