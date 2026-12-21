@@ -40,6 +40,10 @@ A step that you skip costs days.
   - Instructions are a substitute for time only where instructions bind (step 2).
   - Code that spins or polls retires instructions in proportion to the time it waits.
   - When the filter and the judge disagree, the judge decides.
+  - A count is valid for one target: the architecture and the CPU model that the build names.
+    Reproduce a move in the judge's count on the judge's target.
+  - A filter on another target can hide the move. Two counters made wider added 72 instructions
+    to one call on `x86_64_v3`, and none on `x86_64_v2` or on arm64.
 - A number is the median of five runs, with its spread. The spread is the slowest run minus the
   fastest run, as a share of the median.
   - Put every candidate in one harness, interleaved, with pinned versions.
@@ -144,6 +148,12 @@ A step that you skip costs days.
     `io_uring_setup` answers as the default profile of a container does.
   - Valgrind decodes no AVX-512. Build the program for a CPU model without it, such as
     `x86_64_v3`.
+  - On an Apple-silicon Mac, valgrind cannot count `x86_64_v3` code. In a container, Rosetta runs
+    the code but reports no AVX, so valgrind stops at the first AVX instruction. gdb cannot read
+    the registers there.
+  - QEMU's user mode runs the same code with `-cpu max` in an arm64 container, and gdb reads the
+    registers through its stub. Valgrind crashes under QEMU. So the count comes from a machine with
+    AVX2, such as the judge.
   - The emulator slows the program, and the program's peers keep their speed. So the events that
     one turn of the program's loop holds change from run to run. Two runs of one load differed by
     2% to 4%. Pace the load, so that each run gives the program the same turns, and require two
