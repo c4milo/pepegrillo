@@ -13,7 +13,10 @@
 #   - a remote sha of all zeros means the branch is new on the remote, so the hook lints
 #     `<local sha> --not --remotes`, the commits reachable from the branch and from no
 #     remote-tracking ref, which is exactly what the push adds to the remote;
-#   - otherwise it lints <remote sha>..<local sha>, the commits the push adds.
+#   - otherwise it lints `<local sha> --not <remote sha> --remotes`, the commits that neither the
+#     remote branch nor another remote-tracking ref holds. After a rebase onto a newer main, the
+#     range <remote sha>..<local sha> also holds main's own commits, which the push does not add and
+#     its author cannot correct.
 #
 # `--not --remotes` needs no refs/remotes/<remote>/HEAD and no guess at how many commits are new,
 # so a fresh clone whose history predates the rules does not have that history linted on its
@@ -73,7 +76,7 @@ revisions_for() {
     printf '%s\n--not\n--remotes\n' "$local_sha"
     return 0
   fi
-  printf '%s..%s\n' "$remote_sha" "$local_sha"
+  printf '%s\n--not\n%s\n--remotes\n' "$local_sha" "$remote_sha"
 }
 
 # Runs the linter over the revision arguments it is given, printing one line per finding and
