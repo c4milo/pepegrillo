@@ -10,15 +10,28 @@ hook="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/pre-push"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-readonly new_sha="1111111111111111111111111111111111111111"
 readonly absent_sha="0000000000000000000000000000000000000000"
-readonly push_line="refs/heads/topic $new_sha refs/heads/topic $absent_sha"
-readonly delete_line="(delete) $absent_sha refs/heads/topic $new_sha"
 
 # git sets these for a hook, and they would name the repository of the push.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 mkdir -p "$work/tree/zig-out/bin" "$work/bin"
 git -C "$work/tree" init --quiet
+
+# Makes one commit in the scratch repository and prints its sha.
+commit() {
+  git -C "$work/tree" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false \
+    commit --quiet --no-verify --allow-empty --message "test: add a commit"
+  git -C "$work/tree" rev-parse HEAD
+}
+
+# The remote holds the first commit, and not the second.
+pushed_sha="$(commit)"
+git -C "$work/tree" update-ref refs/remotes/origin/main "$pushed_sha"
+new_sha="$(commit)"
+readonly push_line="refs/heads/topic $new_sha refs/heads/topic $absent_sha"
+readonly update_line="refs/heads/main $new_sha refs/heads/main $pushed_sha"
+readonly tag_line="refs/tags/v1 $pushed_sha refs/tags/v1 $absent_sha"
+readonly delete_line="(delete) $absent_sha refs/heads/topic $pushed_sha"
 
 # Each stand-in writes its arguments to the log, and exits with the status that the case names.
 cat > "$work/tree/zig-out/bin/commit_lint" <<'STAND_IN'
@@ -52,6 +65,8 @@ expect() {
 }
 
 expect "a push whose messages and checks pass" 0 1 0 0 "$push_line"
+expect "a push to a branch that the remote has" 0 1 0 0 "$update_line"
+expect "a tag on a commit that the remote holds" 0 0 0 1 "$tag_line"
 expect "a push whose checks fail" 1 1 0 1 "$push_line"
 expect "a push whose messages break a rule" 1 0 1 0 "$push_line"
 expect "a push that only deletes a ref" 0 0 0 1 "$delete_line"

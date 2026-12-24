@@ -35,6 +35,14 @@ pub fn node_start_location(tree: *const Ast, node: Node.Index) Location {
     return token_location(tree, tree.firstToken(node));
 }
 
+/// The name of a field comes this many tokens before its value: `name`, `=`, value.
+const field_name_distance = 2;
+
+/// The name of the field whose value is `value`, in a struct literal such as `.{ .name = value }`.
+pub fn field_name(tree: *const Ast, value: Node.Index) []const u8 {
+    return tree.tokenSlice(tree.firstToken(value) - field_name_distance);
+}
+
 /// Writes the dotted text of `node` into `buffer` when `node` is an identifier or a chain of
 /// field accesses over one, such as `std.time.nanoTimestamp`, and returns it. Returns null for
 /// any other expression, so `a().b` and `a[0].b` are not chains, and for a chain longer than the

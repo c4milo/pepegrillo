@@ -32,8 +32,8 @@
 # point imports the pepegrillo module, which only the project's build can resolve. The hook reads
 # local git objects only. The one build may fetch the project's pinned dependencies when the Zig
 # cache does not hold them yet.
-
-# When the push adds commits and each message passed, the hook runs `zig build pre-push`. The project
+#
+# When the push adds commits whose messages pass, the hook runs `zig build pre-push`. The project
 # puts the format check and its linters behind that step, and leaves out what takes minutes: a person
 # waits for each push. The step reads the files of the work tree, and not the commits of the push. So
 # it can refuse a push for a change that no commit holds yet.
@@ -111,7 +111,8 @@ run_checks() {
 ensure_linter
 
 status=0
-# Set when the push adds commits. A push that only deletes refs has nothing to check.
+# Set when the push adds commits whose messages pass. A push that deletes a ref, or that puts a tag on
+# a commit that the remote holds, has nothing to check.
 adds_commits=0
 # Set when a message broke a rule, which is the only case a rebase fixes. A linter that failed to
 # run says so on its own line instead.
@@ -121,7 +122,6 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   if [[ "$local_sha" =~ $absent_sha_pattern ]]; then
     continue
   fi
-  adds_commits=1
   # revisions_for prints one argument per line, so the loop rebuilds them as an array and the
   # linter receives them as separate arguments.
   revisions=()
@@ -136,6 +136,9 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     # Warnings only. They are printed and the push goes on.
     if [[ -n "$findings" ]]; then
       printf '%s\n' "$findings" >&2
+    fi
+    if [[ -n "$(git rev-list --max-count=1 "${revisions[@]}" </dev/null)" ]]; then
+      adds_commits=1
     fi
     continue
   fi
@@ -158,7 +161,7 @@ if [[ "$found_violations" -ne 0 ]]; then
   echo "pre-push: fix the messages with git rebase -i," \
     "or push with --no-verify to skip this hook" >&2
 fi
-if [[ "$status" -eq 0 && "$adds_commits" -ne 0 ]]; then
+if [[ "$adds_commits" -ne 0 ]]; then
   run_checks || status=1
 fi
 exit "$status"

@@ -353,6 +353,7 @@ pub const Location = ast_read.Location;
 pub const token_location = ast_read.token_location;
 pub const node_location = ast_read.node_location;
 pub const node_start_location = ast_read.node_start_location;
+pub const field_name = ast_read.field_name;
 pub const chain_text = ast_read.chain_text;
 pub const last_segment = ast_read.last_segment;
 pub const first_segment = ast_read.first_segment;
