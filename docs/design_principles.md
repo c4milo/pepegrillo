@@ -28,13 +28,21 @@ These of its rules shape a design the most:
 The sections below say how the projects apply TigerStyle to a server, and add what it does not
 cover. When a section and TigerStyle disagree, ask the owner.
 
-## 1. One event loop on each core
+## 1. Thread per core: one event loop on each core
 
 A server starts one event loop on each core that it uses. Each loop is one thread, and it serves its
-own connections.
+own connections. This design has the name **thread-per-core**.
 
-- **The loops share nothing.** Each loop has its own memory, its own connections and its own
-  sockets. Thus no loop needs a lock, and a second core does not slow the first one.
+- **The loops share no data.** Each loop has its own memory, its own connections and its own
+  sockets. No loop reads or writes what another loop can change.
+- **The loops need no synchronization.** With no shared data there is nothing to protect. So the
+  code has no lock, no condition, no semaphore, no atomic variable and no queue between threads. A
+  second core then does not slow the first one. Code that needs one of these shares data: give the
+  data to one loop.
+- **What never changes is no shared state.** The start can write a value, such as the configuration,
+  before the first loop runs. Each loop can then read it, because nobody writes it again.
+- **What two loops both need is in the database, or comes in a message over a socket.** Two loops
+  then work together as two servers do.
 - **There is no other thread.** A thread beside the loops needs a lock or a queue to give them its
   work. Run the work on the loop.
 - **All I/O is asynchronous.** The loop starts each operation and continues. It takes the result when
