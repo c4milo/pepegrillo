@@ -18,6 +18,7 @@ pub const kept_options_pointer = @import("kept_options_pointer.zig");
 pub const slow_std = @import("slow_std.zig");
 pub const fuzz_seeds = @import("fuzz_seeds.zig");
 pub const threads_and_locks = @import("threads_and_locks.zig");
+pub const dependency_pins = @import("dependency_pins.zig");
 
 test {
     _ = forbidden_references;
@@ -37,4 +38,5 @@ test {
     _ = slow_std;
     _ = fuzz_seeds;
     _ = threads_and_locks;
+    _ = dependency_pins;
 }
