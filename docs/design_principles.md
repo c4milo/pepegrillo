@@ -135,18 +135,29 @@ layers, so a reader finds everything about users in one place.
 - The end of a file name is its layer: `user_routes.zig` speaks HTTP, `user_service.zig` holds the
   rules, and `user_store.zig` keeps the records.
 - Calls go one way: routes, then service, then store.
-- SQL and HTML are files of their own, and never strings in Zig. Other tools can then read them.
 
 The lint rule `forbidden_references` holds the direction of the calls.
 
-## 10. A name says what the thing is
+## 10. Code in another language has its own file
+
+SQL, HTML, CSS, JavaScript and shell are never strings in Zig. Each one is a file with its own
+extension, in the folder of its domain, and the build puts it into the program.
+
+- A linter, a formatter, a security scanner and an editor can then read it. None of them reads a
+  string in Zig.
+- One SQL file holds one statement. It takes its values as parameters, and never as text that the
+  program joins to it.
+- A template engine that escapes each value writes the HTML.
+- A short fragment in a test may stay in the test.
+
+## 11. A name says what the thing is
 
 - Use words that a reader outside the project knows.
 - A name does not repeat the module that it is read through. Write `stripe.Client`, and not
   `stripe_client.StripeClient`.
 - [`api.md`](api.md) holds the rules for the names of a public API.
 
-## 11. A test proves that it can fail
+## 12. A test proves that it can fail
 
 Break the code on purpose, and confirm that a test fails. A check that no change can break is no
 check.
