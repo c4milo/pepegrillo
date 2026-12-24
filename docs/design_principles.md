@@ -28,22 +28,36 @@ These of its rules shape a design the most:
 The sections below say how the projects apply TigerStyle to a server, and add what it does not
 cover. When a section and TigerStyle disagree, ask the owner.
 
-## 1. One event loop on each core
+## 1. Thread per core: one event loop on each core
 
 A server starts one event loop on each core that it uses. Each loop is one thread, and it serves its
-own connections.
+own connections. This design has the name **thread-per-core**.
 
-- **The loops share nothing.** Each loop has its own memory, its own connections and its own
-  sockets. Thus no loop needs a lock, and a second core does not slow the first one.
+- **The loops share no data.** Each loop has its own memory, its own connections and its own
+  sockets. No loop reads or writes what another loop can change.
+- **The loops need no synchronization.** With no shared data there is nothing to protect. So the
+  code has no lock, no condition, no semaphore, no atomic variable and no queue between threads. A
+  second core then does not slow the first one. Code that needs one of these shares data: give the
+  data to one loop.
+- **What never changes is no shared state.** The start can write a value, such as the configuration,
+  before the first loop runs. Each loop can then read it, because nobody writes it again.
+- **What two loops both need is in the database, or comes in a message over a socket.** Two loops
+  then work together as two servers do.
 - **There is no other thread.** A thread beside the loops needs a lock or a queue to give them its
   work. Run the work on the loop.
 - **All I/O is asynchronous.** The loop starts each operation and continues. It takes the result when
   the operation ends. This includes the disk, and the lookup of a name, which is easy to forget.
 - **Operations leave in batches.** One system call starts many of them, and one gives many results.
-- **A function that waits is a state machine.** Zig 0.16 has no `async` that needs no stack. So
-  oruga, a generator that runs in the build, reads a function with awaits and writes its state
-  machine. Use it when a function waits several times in a row. A part with a few states can have
-  them written by hand.
+- **One loop does many tasks: cooperative multitasking on a single thread.** A task runs until it
+  waits. Then the loop continues another task, and comes back when the operation ends.
+- **oruga writes the tasks that wait.** Zig 0.16 has no `async` that needs no stack. oruga, a
+  generator that runs in the build, reads a function with awaits and writes its state machine. Use it
+  when a function waits several times in a row. A part with a few states can have them written by hand.
+- **A task gives the loop back only where it awaits.** Nothing stops a task from outside. So long work
+  between two awaits holds up everyone else on that core. Put a bound on the work between two awaits.
+  Cut a long job into parts, and give the loop back after each part.
+- **An await is where shared state can change.** Between two awaits a task runs alone, so it needs no
+  lock. After an await, read again what another task of the same loop can change.
 - **Time is an event.** A pause before a second try is a deadline that the loop waits for, and never
   a sleep.
 
