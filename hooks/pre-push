@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
-# pre-push: refuse a push whose commits break the project's commit rules, checked by the project's
-# commit_lint binary, which forwards to pepegrillo's commit-message linter.
+# pre-push: refuse a push whose commits break the project's commit rules, or from a tree that fails
+# the project's quick checks. The project's commit_lint binary checks the commits, and forwards to
+# pepegrillo's commit-message linter. The project's build step `pre-push` holds the quick checks.
 #
 # git runs this hook with the remote name as $1 and its URL as $2, and writes one line per ref
 # being pushed on standard input:
@@ -32,6 +33,11 @@
 # local git objects only. The one build may fetch the project's pinned dependencies when the Zig
 # cache does not hold them yet.
 
+# When the push adds commits and each message passed, the hook runs `zig build pre-push`. The project
+# puts the format check and its linters behind that step, and leaves out what takes minutes: a person
+# waits for each push. The step reads the files of the work tree, and not the commits of the push. So
+# it can refuse a push for a change that no commit holds yet.
+
 set -euo pipefail
 
 # The sha git writes for a ref that does not exist yet or is being deleted.
@@ -40,6 +46,8 @@ readonly absent_sha_pattern='^0+$'
 readonly compiled_linter="zig-out/bin/commit_lint"
 # The build step that installs the linter binary.
 readonly install_step="install-commit-lint"
+# The build step that runs the project's quick checks.
+readonly check_step="pre-push"
 # The exit status the linter reports when it ran and found a rule violated. Any other non-zero
 # status is the linter itself failing.
 readonly linter_found_violations=1
@@ -86,9 +94,25 @@ run_linter() {
   "$compiled_linter" --range "$@" </dev/null
 }
 
+# Runs the project's quick checks. Standard input is closed and the output goes to standard error, as
+# for the linter's build.
+run_checks() {
+  if ! command -v zig >/dev/null 2>&1; then
+    echo "pre-push: no zig on PATH, so zig build $check_step cannot run" >&2
+    return 1
+  fi
+  if ! zig build "$check_step" </dev/null >&2; then
+    echo "pre-push: zig build $check_step failed. Fix what it names, commit, and push again," \
+      "or push with --no-verify to skip this hook" >&2
+    return 1
+  fi
+}
+
 ensure_linter
 
 status=0
+# Set when the push adds commits. A push that only deletes refs has nothing to check.
+adds_commits=0
 # Set when a message broke a rule, which is the only case a rebase fixes. A linter that failed to
 # run says so on its own line instead.
 found_violations=0
@@ -97,6 +121,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   if [[ "$local_sha" =~ $absent_sha_pattern ]]; then
     continue
   fi
+  adds_commits=1
   # revisions_for prints one argument per line, so the loop rebuilds them as an array and the
   # linter receives them as separate arguments.
   revisions=()
@@ -132,5 +157,8 @@ done
 if [[ "$found_violations" -ne 0 ]]; then
   echo "pre-push: fix the messages with git rebase -i," \
     "or push with --no-verify to skip this hook" >&2
+fi
+if [[ "$status" -eq 0 && "$adds_commits" -ne 0 ]]; then
+  run_checks || status=1
 fi
 exit "$status"
