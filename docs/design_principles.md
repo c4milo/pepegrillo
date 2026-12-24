@@ -17,7 +17,7 @@ These of its rules shape a design the most:
 - **Put a limit on everything.** Each loop and each queue has an upper bound (section 3).
 - **Allocate at the start, and never after it** (section 3).
 - **Assert.** A function has about two assertions. They check what must be true and what must not be
-  true, and they stay on in production (section 4).
+  true, and they stay on in production (section 5).
 - **Handle each error.** No error goes away in silence.
 - **Keep the control flow simple.** Use no recursion, and keep a function small. The projects measure
   this with a cognitive complexity of 15 or less, and a file has 500 lines or fewer.
@@ -37,8 +37,9 @@ own connections.
   sockets. Thus no loop needs a lock, and a second core does not slow the first one.
 - **There is no other thread.** A thread beside the loops needs a lock or a queue to give them its
   work. Run the work on the loop.
-- **Nothing blocks a loop.** The loop starts each operation on the network and continues. It takes
-  the result when the operation ends. This includes the lookup of a name, which is easy to forget.
+- **All I/O is asynchronous.** The loop starts each operation and continues. It takes the result when
+  the operation ends. This includes the disk, and the lookup of a name, which is easy to forget.
+- **Operations leave in batches.** One system call starts many of them, and one gives many results.
 - **Time is an event.** A pause before a second try is a deadline that the loop waits for, and never
   a sleep.
 
@@ -67,27 +68,62 @@ The lint rule `forbidden_references` holds a directory to this.
 - Each queue, table, buffer and loop has a bound. The bound is a constant with a name in a file of
   limits.
 - Decide what happens at the bound: refuse the work, drop it with a log line, or wait. Never grow.
+- A critical path copies nothing that it can read in place. A critical path is the code that runs for
+  each request, record or byte.
+  - Parse a message where the network put it, and give the parts as slices of that buffer.
+  - Write an answer once, into the buffer that the socket sends.
+  - A copy needs a reason, such as bytes that must outlive their buffer. A comment names it.
 
 The lint rules `forbidden_references`, `magic_numbers` and `unbounded_loop` check this.
 
-## 4. A doubt fails closed
+## 4. Hot code uses vectors
+
+A vector instruction (SIMD) does one operation on 16 bytes or more at once. Use vectors where a
+loop reads or writes many bytes: a search, a check, a checksum, an encoder or a decoder.
+
+- Look in the owner's libraries first. Many of these loops are there, and they are measured.
+- Measure before and after. A loop that is not hot, or that has a few bytes, stays scalar.
+- Keep the scalar form. It is the reference, and a test holds both forms to the same result.
+- [`performance/performance_hardware.md`](performance/performance_hardware.md) has the rules for
+  vectors, and [`performance/performance_zig.md`](performance/performance_zig.md) what Zig does.
+
+## 5. A doubt fails closed
 
 - An assertion is for an error of the programmer. It stays on in production.
 - Input from outside never reaches an assertion. It gives an error with a name.
 - When a check cannot decide, the answer is no: an error, and never a result that can be wrong.
 
-## 5. No secret in clear
+## 6. What must never fail has a proof
+
+A test checks the cases that someone thought of. A proof covers all of them, inside its limits. Use
+one where a fault loses data, opens access or breaks a promise to a user.
+
+| Question | Tool | Example |
+| --- | --- | --- |
+| Can machines or steps in some order break the rule? | TLA+ | a log that several machines copy, a token that works once |
+| Does this function hold for each input, up to a length? | sapo, a model checker for Zig | a parser, a check of UTF-8 |
+| Does this algorithm hold at each size? | Lean | a search in linear time, a protocol with any number of members |
+
+- Write the code, make it work, and measure it. Then model the design that stayed.
+- Keep the model and the code together: a change of one changes the other in the same pull request.
+- A rule that deletes data, or that lets a commit return, needs its proof before anyone relies on it.
+- Code with a simple rule and a small risk needs tests alone. Say in the design document what has a
+  proof, and what does not.
+
+pepegrillo's `tla` and `lean` tools run the models and the proofs from a project's build.
+
+## 7. No secret in clear
 
 No log line, error message or console shows a password, a token, a key or an address that holds
 one. Store the digest of a secret when the program only compares it.
 
-## 6. Use the owner's libraries first
+## 8. Use the owner's libraries first
 
 Before you call the standard library or another package for I/O, name lookup, HTTP, a database or
 cryptography, look for a library of the owner that does it. The project's `CLAUDE.md` lists them.
 A new dependency needs the owner's word.
 
-## 7. Code of one domain is in one folder
+## 9. Code of one domain is in one folder
 
 A domain is one thing that the product knows, such as users or invoices. Its folder holds all of its
 layers, so a reader finds everything about users in one place.
@@ -99,14 +135,14 @@ layers, so a reader finds everything about users in one place.
 
 The lint rule `forbidden_references` holds the direction of the calls.
 
-## 8. A name says what the thing is
+## 10. A name says what the thing is
 
 - Use words that a reader outside the project knows.
 - A name does not repeat the module that it is read through. Write `stripe.Client`, and not
   `stripe_client.StripeClient`.
 - [`api.md`](api.md) holds the rules for the names of a public API.
 
-## 9. A test proves that it can fail
+## 11. A test proves that it can fail
 
 Break the code on purpose, and confirm that a test fails. A check that no change can break is no
 check.
