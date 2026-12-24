@@ -7,6 +7,27 @@ is special to the project: its libraries, its limits and its decisions.
 Read this guide before you add a part to a program. When a change needs an exception, ask the owner
 first, and write the exception and its reason in the project's design document.
 
+## The base: TigerStyle
+
+All the code follows TigerStyle, which is TigerBeetle's
+[`docs/TIGER_STYLE.md`](https://github.com/tigerbeetle/tigerbeetle/blob/main/docs/TIGER_STYLE.md).
+Read it first. Its design goals are safety, performance and developer experience, in that order.
+These of its rules shape a design the most:
+
+- **Put a limit on everything.** Each loop and each queue has an upper bound (section 3).
+- **Allocate at the start, and never after it** (section 3).
+- **Assert.** A function has about two assertions. They check what must be true and what must not be
+  true, and they stay on in production (section 4).
+- **Handle each error.** No error goes away in silence.
+- **Keep the control flow simple.** Use no recursion, and keep a function small. The projects measure
+  this with a cognitive complexity of 15 or less, and a file has 500 lines or fewer.
+- **Think about performance in the design.** Estimate the network, the disk, the memory and the CPU
+  before you write code. [`performance/performance.md`](performance/performance.md) has the method.
+- **Leave no technical debt.** Do it right the first time.
+
+The sections below say how the projects apply TigerStyle to a server, and add what it does not
+cover. When a section and TigerStyle disagree, ask the owner.
+
 ## 1. One event loop on each core
 
 A server starts one event loop on each core that it uses. Each loop is one thread, and it serves its

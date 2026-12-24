@@ -365,7 +365,8 @@ count other lines. kcov runs on Linux:
 - [`docs/api.md`](docs/api.md) holds the rules for a public API: TigerStyle first, then the idioms
   of Zig 0.16's standard library, then a project decision that names its reason.
 - [`docs/design_principles.md`](docs/design_principles.md) holds the principles that each program
-  follows: one event loop on each core, bounded memory, no secret in clear, and code in domains.
+  follows: TigerStyle first, then one event loop on each core, no secret in clear, and code in
+  domains.
 
 [`docs/migrate.md`](docs/migrate.md) lists each name and signature that the API change of
 2026-11-07 renamed or changed, so that a project moves in one pass.
