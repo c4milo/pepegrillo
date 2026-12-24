@@ -51,6 +51,7 @@ const guide_directory = "docs";
 const guides = [_]struct { path: []const u8, kind: enum { directory, file } }{
     .{ .path = "performance", .kind = .directory },
     .{ .path = "api.md", .kind = .file },
+    .{ .path = "design_principles.md", .kind = .file },
 };
 
 pub fn build(b: *std.Build) void {
@@ -87,7 +88,7 @@ pub fn build(b: *std.Build) void {
 
 /// `zig build guide` in a project: installs pepegrillo's guides, at the commit the project pins,
 /// to `zig-out/docs/`: the performance method to `performance/`, whose entry point is
-/// `performance.md`, and the API guide to `api.md`. A project calls it from its `build.zig`
+/// `performance.md`, the API guide to `api.md`, and the principles to `design_principles.md`. A project calls it from its `build.zig`
 /// with the dependency it holds pepegrillo by.
 pub fn add_guide_step(b: *std.Build, pepegrillo: *std.Build.Dependency) void {
     _ = add_guide_step_from(b, pepegrillo.path(guide_directory));
@@ -118,8 +119,12 @@ fn add_guide_check(b: *std.Build, installed: std.Build.LazyPath) *std.Build.Step
         .expected_matches = &.{"# Performance work"},
     });
     const api = b.addCheckFile(installed.path(b, "api.md"), .{ .expected_matches = &.{"# Public API"} });
+    const principles = b.addCheckFile(installed.path(b, "design_principles.md"), .{
+        .expected_matches = &.{"# Design principles"},
+    });
     step.dependOn(&performance.step);
     step.dependOn(&api.step);
+    step.dependOn(&principles.step);
     return step;
 }
 

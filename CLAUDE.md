@@ -113,13 +113,15 @@ confirm a test fails. Report each mutation as `CAUGHT` or `NOT CAUGHT` in the co
 - `src/coverage/` counts the lines that a project's programs run: `coverage.zig` the tool,
   `coverage_kcov.zig` the counter, `coverage_report.zig` kcov's report summed for each directory.
 - `hooks/pre-push` is the git hook a project installs.
-- `docs/` holds what the projects share in prose. Both guides below ship in the package, and
-  `add_guide_step` in `build.zig` gives a project's build the `guide` step that installs both, at
+- `docs/` holds what the projects share in prose. The guides below ship in the package, and
+  `add_guide_step` in `build.zig` gives a project's build the `guide` step that installs them, at
   the commit it pins, to `zig-out/docs/`. A new guide joins `guides` in `build.zig`.
   - `performance/` is the method, split by the file rule above, with `performance.md` as its entry
     point. `docs/performance.md` points to the folder until every project installs the folder.
   - `api.md` is the guide to a public API: TigerStyle first, then Zig 0.16's std idioms, then a
     project decision that names its reason.
+  - `design_principles.md` holds the principles that each program follows, with the lint rule or
+    the tool that checks each one.
   - `migrate.md` lists each old name and signature of a breaking API change beside the new one,
     so that the projects move in one pass. A breaking change adds its names there.
 - `tools/` holds pepegrillo's own configured entry points, which run pepegrillo over itself.
