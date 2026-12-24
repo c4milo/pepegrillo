@@ -7,8 +7,8 @@ own rules. It has eight tools:
   rules a project configures: `forbidden_references`, `file_length`, `magic_numbers`,
   `denied_words`, `unbounded_loop`, `relative_import`, `defer_order`, `unreleased_acquire`,
   `markdown`, `static_alignment`, `global_state`, `undefined_fill`, `type_function_suffix`,
-  `kept_options_pointer`, `slow_std` and `fuzz_seeds`. `lint.assert_all_resolve` and `lint.assert_all_match`
-  check at compile time that the names a configuration holds still name something, so a rule
+  `kept_options_pointer`, `slow_std`, `fuzz_seeds` and `threads_and_locks`.
+  `lint.assert_all_resolve` and `lint.assert_all_match` check at compile time that the names a configuration holds still name something, so a rule
   cannot go quiet when what it guards is renamed.
 - **complexity**: a cognitive-complexity scorer for every function and `test` block.
 - **commit**: a Conventional Commits linter for commit messages, and a `pre-push` hook that runs it.
@@ -364,13 +364,15 @@ count other lines. kcov runs on Linux:
   change.
 - [`docs/api.md`](docs/api.md) holds the rules for a public API: TigerStyle first, then the idioms
   of Zig 0.16's standard library, then a project decision that names its reason.
+- [`docs/design_principles.md`](docs/design_principles.md) holds the principles that each program
+  follows: one event loop on each core, bounded memory, no secret in clear, and code in domains.
 
 [`docs/migrate.md`](docs/migrate.md) lists each name and signature that the API change of
 2026-11-07 renamed or changed, so that a project moves in one pass.
 
 A project's build adds the `guide` step with `add_guide_step` from pepegrillo's `build.zig`. The
-step installs both guides, at the commit the project pins, to `zig-out/docs/`: the method to
-`performance/` and the API guide to `api.md`. A guide that pepegrillo adds later joins the step
+step installs each guide, at the commit the project pins, to `zig-out/docs/`: the method to
+`performance/`, the API guide to `api.md` and the principles to `design_principles.md`. A guide that pepegrillo adds later joins the step
 with no change in the project.
 
 ```zig
