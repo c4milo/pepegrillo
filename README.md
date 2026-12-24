@@ -11,7 +11,8 @@ own rules. It has eight tools:
   `lint.assert_all_resolve` and `lint.assert_all_match` check at compile time that the names a configuration holds still name something, so a rule
   cannot go quiet when what it guards is renamed.
 - **complexity**: a cognitive-complexity scorer for every function and `test` block.
-- **commit**: a Conventional Commits linter for commit messages, and a `pre-push` hook that runs it.
+- **commit**: a Conventional Commits linter for commit messages, and a `pre-push` hook that runs it
+  and then the project's quick checks.
 - **tla**: runs the TLC model checker over every TLA+ model under `spec/tla/`, and checks each
   configuration reaches the verdict it expects.
 - **lean**: builds the Lean 4 project under `spec/lean/` with lake.
@@ -392,6 +393,7 @@ place of the pinned commit.
 
 - `zig build test` runs the lint and the complexity score over pepegrillo itself, every unit test,
   and the format check.
-- `zig build hooks` installs the commit-message hook in this clone.
+- `zig build hooks` installs the `pre-push` hook in this clone. Before each push it checks the commit
+  messages, the format and the lint.
 
 `CLAUDE.md` holds the conventions.

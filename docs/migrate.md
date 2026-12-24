@@ -210,3 +210,21 @@ const status = try pepegrillo.lean.run(&context, proofs, &.{});
 `add_guide_step` in pepegrillo's `build.zig` adds the `guide` step to a project's build. The step
 installs `docs/performance/` and `docs/api.md` to `zig-out/docs/`. A project can replace its own
 guide step with it (README.md, Guides). Its own step keeps working, and installs no `api.md`.
+
+## 8. The hook runs the project's quick checks
+
+`hooks/pre-push` checks the commit messages of a push, and then runs `zig build pre-push`. A
+project's build has to have that step, or the hook refuses each push that adds commits. When a
+project copies the new hook, it adds the step to its `build.zig`:
+
+```zig
+const pre_push = b.step("pre-push", "Run the quick checks that the pre-push hook runs");
+pre_push.dependOn(&fmt.step);
+pre_push.dependOn(lint_step);
+```
+
+A person waits for the step before each push, so put in it only what takes seconds. Leave out a
+check that needs a program that a computer can lack.
+
+The lint rule `dependency_pins` is new, and a project runs it only when it names it. It reads each
+`build.zig.zon` that the lint walks, so add the directories that hold them to the paths of the lint.

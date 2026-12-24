@@ -5,7 +5,7 @@
 //! Built as the root, it runs pepegrillo over itself: `zig build lint` scores cognitive
 //! complexity and runs the lint rules of tools/lint.zig, `zig build test` runs the lint, every
 //! unit test and the format check, `zig build lint-commits` checks the commit messages this branch
-//! adds, `zig build hooks` points this clone's core.hooksPath at hooks/, and `zig build guide`
+//! adds, `zig build pre-push` runs what the hook runs, `zig build hooks` points this clone's core.hooksPath at hooks/, and `zig build guide`
 //! installs the guides as a project's build does. There are no dependencies.
 //!
 //! A project's build adds its `guide` step with `add_guide_step` (README.md, Guides).
@@ -18,7 +18,7 @@ const cognitive_complexity_max = "15";
 /// Every directory `zig build lint` scores and `zig build fmt` checks, beside build.zig itself.
 const source_directories = [_][]const u8{ "src", "tools" };
 
-/// Everything the lint rules read: the sources, the hook, and the documents.
+/// Everything the lint rules read: the sources, the hook with its test, and the documents.
 const lint_paths = [_][]const u8{ "build.zig", "src", "tools", "hooks", "CLAUDE.md", "README.md" };
 
 /// Every tool entry point whose own tests `zig build test` runs.
@@ -64,7 +64,8 @@ pub fn build(b: *std.Build) void {
     if (b.pkg_hash.len != 0) return;
 
     const test_step = b.step("test", "Run the lint, every unit test, and the format check");
-    test_step.dependOn(add_lint_step(b, module));
+    const lint_step = add_lint_step(b, module);
+    test_step.dependOn(lint_step);
     test_step.dependOn(add_skip_directory_check(b, module));
 
     const unit_tests = b.addTest(.{ .name = "pepegrillo", .root_module = module });
@@ -80,6 +81,14 @@ pub fn build(b: *std.Build) void {
     const fmt = b.addFmt(.{ .paths = &(.{"build.zig"} ++ source_directories), .check = true });
     test_step.dependOn(&fmt.step);
     b.step("fmt", "Check formatting of every Zig source").dependOn(&fmt.step);
+
+    const pre_push = b.step("pre-push", "Run the quick checks that hooks/pre-push runs");
+    pre_push.dependOn(&fmt.step);
+    pre_push.dependOn(lint_step);
+    const hook_test = b.addSystemCommand(&.{"bash"});
+    hook_test.addFileArg(b.path("hooks/pre_push_test.sh"));
+    hook_test.addFileInput(b.path("hooks/pre-push"));
+    test_step.dependOn(&hook_test.step);
 
     add_commit_lint_steps(b, module);
     add_hooks_step(b);
