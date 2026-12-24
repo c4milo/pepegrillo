@@ -75,10 +75,14 @@ const Visitor = struct {
     }
 
     /// Check 1: the chain as written, then the chain its alias stands for.
+    /// The location is read for a finding alone: it reads the file from its start, and a file has
+    /// thousands of chains.
     fn visit_chain(self: *Visitor, node: Node.Index, chain: []const u8) !void {
-        const location = ast.node_start_location(self.tree, node);
-        if (rule.is_forbidden_chain(self.config, chain)) return self.add_reference(location, chain);
+        if (rule.is_forbidden_chain(self.config, chain)) {
+            return self.add_reference(ast.node_start_location(self.tree, node), chain);
+        }
         const resolved = try self.forbidden_through_alias(chain) orelse return;
+        const location = ast.node_start_location(self.tree, node);
         try self.add_aliased_reference(location, resolved, ast.first_segment(chain));
     }
 
