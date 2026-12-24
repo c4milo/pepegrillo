@@ -21,12 +21,12 @@ const Scope = @import("../scope.zig").Scope;
 /// The file name that Zig gives a package's manifest.
 const manifest_basename = "build.zig.zon";
 
+/// The directory of a project where Zig 0.16 keeps the packages that it fetched.
+const fetched_directory = "zig-pkg";
+
 /// The fields of a manifest that hold a pin: `.dependencies = .{ .name = .{ .hash = "..." } }`.
 const dependencies_field = "dependencies";
 const hash_field = "hash";
-
-/// The token of a field's name comes before the `=` and the first token of the value.
-const name_token_distance = 2;
 
 /// The fields that `Ast.fullStructInit` needs a buffer for.
 const inline_fields_max = 2;
@@ -34,8 +34,12 @@ const inline_fields_max = 2;
 pub const Config = struct {
     /// The rule name findings are reported under and `--rule` selects.
     name: []const u8 = "dependency-pins",
-    /// The manifests the rule reads.
-    scope: Scope = .{ .basenames = &.{manifest_basename} },
+    /// The manifests the rule reads. The default leaves out the packages that Zig fetched into a
+    /// project's folder, because their pins are their own.
+    scope: Scope = .{
+        .basenames = &.{manifest_basename},
+        .exclude_directories = &.{fetched_directory},
+    },
     /// The manifest whose pins the others repeat, relative to the working directory.
     root_manifest: []const u8 = manifest_basename,
 };
@@ -64,7 +68,7 @@ fn read_root(
     return context.read_file(config.root_manifest) catch |failure| {
         const format = "cannot read {s} to compare the pins: {s}";
         const arguments = .{ config.root_manifest, @errorName(failure) };
-        try add(config.name, context, file, .start, format, arguments);
+        try add(config.name, context, file, file_start, format, arguments);
         return null;
     };
 }
@@ -77,10 +81,10 @@ fn compare(
     root: [:0]const u8,
 ) !void {
     const root_pins = try read_pins(context.arena, root) orelse {
-        return add(config.name, context, file, .start, "{s} does not parse", .{config.root_manifest});
+        return add(config.name, context, file, file_start, "{s} does not parse", .{config.root_manifest});
     };
     const file_pins = try read_pins(context.arena, file.source) orelse {
-        return add(config.name, context, file, .start, "the manifest does not parse", .{});
+        return add(config.name, context, file, file_start, "the manifest does not parse", .{});
     };
     for (file_pins) |*pin| {
         const root_hash = hash_of(root_pins, pin.package) orelse continue;
@@ -95,7 +99,7 @@ fn add(
     comptime rule_name: []const u8,
     context: *report.Context,
     file: *const report.File,
-    location: Location,
+    location: ast.Location,
     comptime format: []const u8,
     arguments: anytype,
 ) !void {
@@ -103,19 +107,14 @@ fn add(
     try context.findings.add(file.path, line, location.column, rule_name, format, arguments);
 }
 
-/// Where a finding is, 1-based. `start` is for a finding about the whole file.
-const Location = struct {
-    line: usize,
-    column: usize,
-
-    const start: Location = .{ .line = 1, .column = 1 };
-};
+/// Where a finding about a whole file is.
+const file_start: ast.Location = .{ .line = 1, .column = 1 };
 
 /// One dependency with a hash. The texts are as the manifest spells them, the hash without quotes.
 const Pin = struct {
     package: []const u8,
     hash: []const u8,
-    location: Location,
+    location: ast.Location,
 };
 
 fn hash_of(pins: []const Pin, package: []const u8) ?[]const u8 {
@@ -137,12 +136,11 @@ fn read_pins(arena: Allocator, source: [:0]const u8) !?[]const Pin {
     for (packages.ast.fields) |package| {
         const hash = field_value(&tree, package, hash_field) orelse continue;
         if (tree.nodeTag(hash) != .string_literal) continue;
-        const location = ast.node_location(&tree, hash);
         const token = tree.nodeMainToken(hash);
         try pins.append(arena, .{
-            .package = field_name(&tree, package),
+            .package = ast.field_name(&tree, package),
             .hash = std.mem.trim(u8, tree.tokenSlice(token), "\""),
-            .location = .{ .line = location.line, .column = location.column },
+            .location = ast.node_location(&tree, hash),
         });
     }
     return pins.items;
@@ -154,14 +152,9 @@ fn field_value(tree: *const Ast, node: Node.Index, wanted: []const u8) ?Node.Ind
     var buffer: [inline_fields_max]Node.Index = undefined;
     const structure = tree.fullStructInit(&buffer, node) orelse return null;
     for (structure.ast.fields) |value| {
-        if (std.mem.eql(u8, field_name(tree, value), wanted)) return value;
+        if (std.mem.eql(u8, ast.field_name(tree, value), wanted)) return value;
     }
     return null;
-}
-
-/// The name of the field that holds `value`.
-fn field_name(tree: *const Ast, value: Node.Index) []const u8 {
-    return tree.tokenSlice(tree.firstToken(value) - name_token_distance);
 }
 
 // Tests.
@@ -185,7 +178,7 @@ fn expect_findings(
     root: [:0]const u8,
     source: [:0]const u8,
     expected: []const []const u8,
-    location: Location,
+    location: ast.Location,
 ) !void {
     var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena_state.deinit();
@@ -224,18 +217,18 @@ test "dependency-pins passes a package that one of the two does not pin" {
         \\        .other = .{ .hash = "other-7" },
         \\    },
         \\}
-    , &.{}, .start);
-    try expect_findings(root_source, ".{ .name = .page }", &.{}, .start);
-    try expect_findings(root_source, ".{ .dependencies = .{} }", &.{}, .start);
+    , &.{}, file_start);
+    try expect_findings(root_source, ".{ .name = .page }", &.{}, file_start);
+    try expect_findings(root_source, ".{ .dependencies = .{} }", &.{}, file_start);
     // Zig itself refuses a hash that is no string.
     const numbered = ".{ .dependencies = .{ .codec = .{ .hash = 2 } } }";
-    try expect_findings(root_source, numbered, &.{}, .start);
-    try expect_findings(".{ .dependencies = .{} }", root_source, &.{}, .start);
+    try expect_findings(root_source, numbered, &.{}, file_start);
+    try expect_findings(".{ .dependencies = .{} }", root_source, &.{}, file_start);
 }
 
 test "dependency-pins reports a manifest that does not parse" {
-    try expect_findings(root_source, ".{ .dependencies = ", &.{"the manifest does not parse"}, .start);
-    try expect_findings(".{ .dependencies = ", root_source, &.{"build.zig.zon does not parse"}, .start);
+    try expect_findings(root_source, ".{ .dependencies = ", &.{"the manifest does not parse"}, file_start);
+    try expect_findings(".{ .dependencies = ", root_source, &.{"build.zig.zon does not parse"}, file_start);
 }
 
 test "dependency-pins reads manifests alone, and never the root's" {
@@ -250,6 +243,7 @@ test "dependency-pins reads manifests alone, and never the root's" {
     for ([_][]const u8{
         "no-such-directory/build.zig.zon",
         "examples/page/settings.zon",
+        "examples/page/zig-pkg/codec-2/build.zig.zon",
     }) |path| {
         try harness.expect_messages(try harness.run(arena, rule, path, root_source), &.{});
     }

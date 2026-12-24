@@ -223,7 +223,7 @@ const Body = struct {
         var buffer: [2]Node.Index = undefined;
         const literal = tree.fullStructInit(&buffer, node) orelse return;
         for (literal.ast.fields) |field_node| {
-            const field_name = tree.tokenSlice(tree.firstToken(field_node) - 2);
+            const field_name = ast.field_name(tree, field_node);
             const field_value = ungrouped(tree, field_node);
             body.check_value(field_value, field_name);
             body.check_literal(field_value);
