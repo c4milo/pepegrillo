@@ -40,6 +40,10 @@ own connections.
 - **All I/O is asynchronous.** The loop starts each operation and continues. It takes the result when
   the operation ends. This includes the disk, and the lookup of a name, which is easy to forget.
 - **Operations leave in batches.** One system call starts many of them, and one gives many results.
+- **A function that waits is a state machine.** Zig 0.16 has no `async` that needs no stack. So
+  oruga, a generator that runs in the build, reads a function with awaits and writes its state
+  machine. Use it when a function waits several times in a row. A part with a few states can have
+  them written by hand.
 - **Time is an event.** A pause before a second try is a deadline that the loop waits for, and never
   a sleep.
 
