@@ -166,10 +166,24 @@ extension, in the folder of its domain, and the build puts it into the program.
 
 ## 11. A name says what the thing is
 
+- **Use the standard term.** Before you name a thing, look up its term in PostgreSQL, nginx, the RFC
+  or the operating system, and use that one. Write `idle_timeout_ns`, and not `silence_ns`. Write
+  `SubscriptionEvent`, and not `SubscriptionNews`. Make up a word only when no term exists, and define
+  it where you declare it.
+- **A person who uses the product reads its texts, so write them as common products do.** This
+  covers a screen, an error, the help of a command and an email. Write "Read-only", and not "It takes
+  reads alone". Write "Unexpected argument: x", and not "This command takes no word x here".
+- **Simplified Technical English is for documents and comments.** Its short list of verbs makes a
+  screen or an error sound strange.
+- **A review asks about each new name and each new text: is there a standard term for this?**
 - Use words that a reader outside the project knows.
 - A name does not repeat the module that it is read through. Write `stripe.Client`, and not
   `stripe_client.StripeClient`.
 - [`api.md`](api.md) holds the rules for the names of a public API.
+
+The lint rule `standard_terms` reports a name that holds one of a list of made-up words, and gives the
+standard terms. The rule `denied_words` reports a phrase in the texts that a project lists. A list
+finds only what someone wrote before, so the review stays the main check.
 
 ## 12. A test proves that it can fail
 

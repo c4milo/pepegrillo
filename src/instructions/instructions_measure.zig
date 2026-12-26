@@ -3,13 +3,13 @@
 //!
 //! A case runs `rounds` operations twice and `2 * rounds` once. The long run less the first short
 //! run is what `rounds` operations cost, since both pay the same setup. The two short runs must
-//! agree within a tenth of the room the threshold leaves, or noise alone could move the case past
+//! agree within a tenth of what the threshold allows, or noise alone could move the case past
 //! its threshold. Costs compare per operation, by cross-multiplying counts and rounds, so the
 //! verdict is exact and a baseline taken at another round count still compares.
 
 const std = @import("std");
 
-/// The share of the threshold's room the two short runs may disagree by: one part in ten.
+/// The share of what the threshold allows that the two short runs may disagree by: one part in ten.
 pub const stability_share: u64 = 10;
 /// Thousandths in a whole.
 pub const per_mille_whole: u64 = 1000;
@@ -47,8 +47,8 @@ pub fn measurement_of(totals: Totals, rounds: u64, threshold_per_mille: u64) Out
     const instructions = totals.long - totals.short;
     const disagreement = @max(totals.short, totals.short_again) - @min(totals.short, totals.short_again);
     const noise = @as(u128, disagreement) * per_mille_whole * stability_share;
-    const room = @as(u128, instructions) * threshold_per_mille;
-    if (noise > room) return .{ .unstable = disagreement };
+    const noise_max = @as(u128, instructions) * threshold_per_mille;
+    if (noise > noise_max) return .{ .unstable = disagreement };
     return .{ .measured = .{ .rounds = rounds, .instructions = instructions } };
 }
 
@@ -86,8 +86,8 @@ test "measurement_of takes the long run less the short one, setup cancelled" {
     try testing.expectEqual(153.0, outcome.measured.per_operation());
 }
 
-test "measurement_of refuses short runs that disagree by more than a tenth of the threshold's room" {
-    // The room is 153,000 * 20 / 1000 = 3,060 instructions; a tenth of it is 306.
+test "measurement_of refuses short runs that disagree by more than a tenth of the threshold" {
+    // The threshold is 153,000 * 20 / 1000 = 3,060 instructions; a tenth of it is 306.
     const at_limit = measurement_of(.{ .short = 1_000_000, .short_again = 1_000_306, .long = 1_153_000 }, 1000, 20);
     try testing.expect(at_limit == .measured);
     const past_limit = measurement_of(.{ .short = 1_000_000, .short_again = 1_000_307, .long = 1_153_000 }, 1000, 20);

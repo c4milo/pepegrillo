@@ -228,3 +228,18 @@ check that needs a program that a computer can lack.
 
 The lint rule `dependency_pins` is new, and a project runs it only when it names it. It reads each
 `build.zig.zon` that the lint walks, so add the directories that hold them to the paths of the lint.
+
+## 9. The rule for made-up words
+
+The lint rule `standard_terms` is new, and a project runs it only when it names it. It reports a name
+that holds a word such as `silence`, `news`, `owed` or `room`, and gives the standard terms:
+
+```zig
+const standard_terms = rules.standard_terms.Rule(.{
+    .scope = .{ .extensions = &.{".zig"} },
+});
+```
+
+`common_terms` holds the words, and a project replaces them with `terms`. `allowed_names` holds the
+names that keep such a word, because a specification gives them or because their rename has not
+happened yet.

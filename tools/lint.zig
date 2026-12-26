@@ -22,7 +22,10 @@ pub const markdown = rules.markdown.Rule(.{
     .trailing_whitespace = true,
 });
 
-const Linter = pepegrillo.lint.Linter(.{ file_length, markdown });
+/// docs/design_principles.md, section 11: a name uses the standard term.
+pub const standard_terms = rules.standard_terms.Rule(.{ .scope = .{ .extensions = &.{".zig"} } });
+
+const Linter = pepegrillo.lint.Linter(.{ file_length, markdown, standard_terms });
 
 pub fn main(init: std.process.Init) !void {
     return Linter.main(init);
@@ -46,6 +49,17 @@ test "file-length reads Zig files, shell scripts and the pre-push hook" {
     }
     const document = try harness.run(arena, file_length, "docs/design.md", long_source);
     try harness.expect_messages(document, &.{});
+}
+
+test "standard-terms reads each Zig file of the tree" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    for ([_][]const u8{ "src/store/page.zig", "tools/page.zig", "build.zig" }) |path| {
+        const findings = try harness.run(arena_state.allocator(), standard_terms, path, "const silence_ns = 1;");
+        try harness.expect_messages(findings, &.{
+            "\"silence_ns\" holds \"silence\": use the standard term, such as timeout or idle",
+        });
+    }
 }
 
 test "markdown runs every check over every Markdown file" {

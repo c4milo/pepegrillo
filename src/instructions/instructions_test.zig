@@ -185,7 +185,7 @@ test "an unstable case fails, and a rewrite that meets one leaves the baseline a
     var printed: Printed = .{};
     try testing.expectEqual(0, try run_once(arena, &tmp, .{ .runs = &runs }, true, &printed));
     const before = try read_baseline(arena, &tmp);
-    // cache_hit's room is 153,000 * 20 / 1000 = 3,060, and a tenth of it 306; query_build's is 600.
+    // cache_hit's threshold is 153,000 * 20 / 1000 = 3,060, and a tenth of it 306; query_build's is 600.
     const noisy: FakeCounter = .{ .jitter = 500, .runs = &runs };
     try testing.expectEqual(1, try run_once(arena, &tmp, noisy, false, &printed));
     try testing.expect(printed.printed("cache_hit is unstable: two runs of 1000 rounds differed by 500 instructions"));
