@@ -70,8 +70,9 @@ prevent a second loop.
 The start of a program is an exception. It can read files and wait, because it serves nobody yet.
 
 The lint rule `threads_and_locks` refuses threads, locks and calls that wait. A test can have a
-thread, so a project leaves its tests out of the rule. The rule `thread_local` refuses `threadlocal`
-variables. It cannot see a shared buffer that is a field of a struct, so a test must look for that one.
+thread, so a project leaves its tests out of the rule. The rule `global_state` refuses a
+variable that all threads share, and `thread_local` refuses a `threadlocal` one. Neither rule can see a
+shared buffer that is a field of a struct, so a test must look for that one.
 
 ## 2. The rules own no I/O
 

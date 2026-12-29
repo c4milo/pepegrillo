@@ -247,16 +247,21 @@ happened yet.
 ## 10. The rule for threadlocal variables
 
 The lint rule `thread_local` is new, and a project runs it only when it names it. It reports each
-`threadlocal` variable, because all tasks of an event loop share it. `global_state` passes such a variable,
-so a server can use both rules:
+`threadlocal` variable, because all tasks of an event loop share it. `exclude_paths` names each file that
+has a reason for such a variable. Write the reason in a comment:
 
 ```zig
 const thread_local = rules.thread_local.Rule(.{
     .scope = .{
         .extensions = &.{".zig"},
         .include_directories = &.{"src"},
-        // Each line of the log leaves in the call that wrote it.
+        // Its buffer holds one line of the log, and the call that fills the buffer also writes it out.
         .exclude_paths = &.{"src/server/log.zig"},
     },
 });
 ```
+
+Add `thread_local` to the rules of your `lint.Linter` too, or it does not run.
+
+A server uses `global_state` beside it, because each rule passes what the other one reports. The message of
+`global_state` then offers two repairs, and only the second one is correct: pass the state as a parameter.
