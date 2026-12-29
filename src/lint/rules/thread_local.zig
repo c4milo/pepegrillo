@@ -11,7 +11,7 @@
 //! with a few such files names them in `exclude_paths`, with the reason in a comment.
 //!
 //! The rule reports each `threadlocal` declaration, also an `extern` one, at the name of the variable. It
-//! cannot see a shared buffer that is a field of a struct, or a variable that `@extern` reads from C.
+//! cannot see a shared buffer that is a field of a struct, or a thread-local symbol that `@extern` names.
 
 const std = @import("std");
 const Ast = std.zig.Ast;
@@ -67,7 +67,8 @@ const sources: Config = .{
 };
 
 fn message(comptime variable: []const u8) []const u8 {
-    return "threadlocal var " ++ variable ++ " " ++ reason;
+    return "threadlocal var " ++ variable ++
+        " is shared by every task of the thread: keep it in the task's own memory, or pass it in";
 }
 
 test "the rule reports each threadlocal variable, exported, extern or inside a container" {
