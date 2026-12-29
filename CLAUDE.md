@@ -113,6 +113,8 @@ confirm a test fails. Report each mutation as `CAUGHT` or `NOT CAUGHT` in the co
 - `src/coverage/` counts the lines that a project's programs run: `coverage.zig` the tool,
   `coverage_kcov.zig` the counter, `coverage_report.zig` kcov's report summed for each directory.
 - `hooks/pre-push` is the git hook a project installs.
+- `REVIEW.md`: who reviews a pull request, and what stops a merge. Read it before you review one or ask
+  for a review.
 - `docs/` holds what the projects share in prose. The guides below ship in the package, and
   `add_guide_step` in `build.zig` gives a project's build the `guide` step that installs them, at
   the commit it pins, to `zig-out/docs/`. A new guide joins `guides` in `build.zig`.
