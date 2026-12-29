@@ -19,7 +19,7 @@ const cognitive_complexity_max = "15";
 const source_directories = [_][]const u8{ "src", "tools" };
 
 /// Everything the lint rules read: the sources, the hook with its test, and the documents.
-const lint_paths = [_][]const u8{ "build.zig", "src", "tools", "hooks", "CLAUDE.md", "README.md" };
+const lint_paths = [_][]const u8{ "build.zig", "src", "tools", "hooks", "CLAUDE.md", "REVIEW.md", "README.md" };
 
 /// Every tool entry point whose own tests `zig build test` runs.
 const tool_test_roots = [_][]const u8{
