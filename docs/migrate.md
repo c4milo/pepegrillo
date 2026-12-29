@@ -243,3 +243,20 @@ const standard_terms = rules.standard_terms.Rule(.{
 `common_terms` holds the words, and a project replaces them with `terms`. `allowed_names` holds the
 names that keep such a word, because a specification gives them or because their rename has not
 happened yet.
+
+## 10. The rule for threadlocal variables
+
+The lint rule `thread_local` is new, and a project runs it only when it names it. It reports each
+`threadlocal` variable, because all tasks of an event loop share it. `global_state` passes such a variable,
+so a server can use both rules:
+
+```zig
+const thread_local = rules.thread_local.Rule(.{
+    .scope = .{
+        .extensions = &.{".zig"},
+        .include_directories = &.{"src"},
+        // Each line of the log leaves in the call that wrote it.
+        .exclude_paths = &.{"src/server/log.zig"},
+    },
+});
+```

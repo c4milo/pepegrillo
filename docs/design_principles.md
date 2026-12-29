@@ -58,6 +58,9 @@ own connections. This design has the name **thread-per-core**.
   Cut a long job into parts, and give the loop back after each part.
 - **An await is where shared state can change.** Between two awaits a task runs alone, so it needs no
   lock. After an await, read again what another task of the same loop can change.
+- **A task keeps its data in memory of its own.** While it waits, another task can overwrite what it left
+  in a shared buffer. On a server, a person could then get the answer to another person's request. A
+  `threadlocal` variable is such a buffer, because all tasks of the thread use it.
 - **Time is an event.** A pause before a second try is a deadline that the loop waits for, and never
   a sleep.
 
@@ -67,7 +70,8 @@ prevent a second loop.
 The start of a program is an exception. It can read files and wait, because it serves nobody yet.
 
 The lint rule `threads_and_locks` refuses threads, locks and calls that wait. A test can have a
-thread, so a project leaves its tests out of the rule.
+thread, so a project leaves its tests out of the rule. The rule `thread_local` refuses `threadlocal`
+variables. It cannot see a shared buffer that is a field of a struct, so a test must look for that one.
 
 ## 2. The rules own no I/O
 
