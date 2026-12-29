@@ -8,7 +8,7 @@ own rules. It has eight tools:
   `denied_words`, `unbounded_loop`, `relative_import`, `defer_order`, `unreleased_acquire`,
   `markdown`, `static_alignment`, `global_state`, `undefined_fill`, `type_function_suffix`,
   `kept_options_pointer`, `slow_std`, `fuzz_seeds`, `threads_and_locks`,
-  `dependency_pins` and `standard_terms`.
+  `thread_local`, `dependency_pins` and `standard_terms`.
   `lint.assert_all_resolve` and `lint.assert_all_match` check at compile time that the names a configuration holds still name something, so a rule
   cannot go quiet when what it guards is renamed.
 - **complexity**: a cognitive-complexity scorer for every function and `test` block.
