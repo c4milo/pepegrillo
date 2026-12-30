@@ -15,6 +15,7 @@
 
 const std = @import("std");
 const paths = @import("../paths.zig");
+const harness = @import("../harness.zig");
 
 /// Path segments one resolution holds: the importing file's directory and the import path
 /// together. A path that needs more is reported as leaving its subsystem.
@@ -163,8 +164,8 @@ test "leaves_subsystem reports a file with no subsystem and a climb above the tr
 
 test "leaves_subsystem reports a resolution longer than resolved_segments_max" {
     // The directory `src/store` is two segments and the file name one more.
-    const deep = "a/" ** (resolved_segments_max - 3) ++ "page.zig";
+    const deep = harness.repeat("a/", resolved_segments_max - 3) ++ "page.zig";
     try testing.expect(!leaves_subsystem("src", "src/store/page.zig", deep));
-    const deeper = "a/" ** (resolved_segments_max - 2) ++ "page.zig";
+    const deeper = harness.repeat("a/", resolved_segments_max - 2) ++ "page.zig";
     try testing.expect(leaves_subsystem("src", "src/store/page.zig", deeper));
 }

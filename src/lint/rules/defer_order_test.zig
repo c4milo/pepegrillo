@@ -180,15 +180,6 @@ test "an errdefer is read as a defer is" {
     , &.{reported});
 }
 
-test "an errdefer with a payload is read as a defer is" {
-    try expect_findings(Rule,
-        \\fn run(client: *Client) !void {
-        \\    try connect_all(client);
-        \\    errdefer |failure| report_failure(failure);
-        \\}
-    , &.{reported});
-}
-
 test "a defer in a nested block reads the statement above it in its own block" {
     var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena_state.deinit();

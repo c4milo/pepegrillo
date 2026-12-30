@@ -1,6 +1,6 @@
 # pepegrillo
 
-pepegrillo is the developer tooling a Zig 0.16 project runs from its build to hold its tree to its
+pepegrillo is the developer tooling a Zig 0.17 project runs from its build to hold its tree to its
 own rules. It has eight tools:
 
 - **lint**: a driver that walks the tree and runs rules over Zig and Markdown files, and generic

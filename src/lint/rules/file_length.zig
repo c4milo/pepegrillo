@@ -57,8 +57,8 @@ const harness = @import("../harness.zig");
 const fixture_line = "//\n";
 
 const limit = lines_max_default;
-const at_limit: [:0]const u8 = fixture_line ** limit;
-const over_limit: [:0]const u8 = fixture_line ** (limit + 1);
+const at_limit: [:0]const u8 = harness.repeat(fixture_line, limit);
+const over_limit: [:0]const u8 = harness.repeat(fixture_line, limit + 1);
 
 /// Reads `.zig` and `.sh` files anywhere but `spec/`, with no suffix.
 const anywhere = Rule(.{
@@ -99,7 +99,7 @@ test "file-length passes a file at the limit and flags one line over it, at that
 }
 
 test "file-length counts a last line with no newline" {
-    const unterminated: [:0]const u8 = fixture_line ** limit ++ "//";
+    const unterminated: [:0]const u8 = harness.repeat(fixture_line, limit) ++ "//";
     try expect_findings(anywhere, "tools/run.sh", unterminated, &.{
         "501 lines, over the 500-line limit",
     });

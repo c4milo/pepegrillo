@@ -266,7 +266,7 @@ fn lint_file(comptime rules: anytype, linter: *Linter(rules), path: []const u8) 
     var tree: Ast = undefined;
     var tree_pointer: ?*const Ast = null;
     if (paths.has_extension(path, paths.zig_extension)) {
-        tree = try Ast.parse(arena, source, .zig);
+        tree = try Ast.parse(arena, source, .{});
         if (tree.errors.len == 0) {
             tree_pointer = &tree;
         } else {

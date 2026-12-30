@@ -28,7 +28,7 @@ pub const exit_unusable: u8 = 2;
 
 /// The target a count was taken on: the architecture and the operating system the engine runs on,
 /// which a counted program runs on too.
-const target_name = @tagName(builtin.cpu.arch) ++ "-" ++ @tagName(builtin.os.tag);
+const target_name = @tagName(builtin.target.cpu.arch) ++ "-" ++ @tagName(builtin.target.os.tag);
 
 /// What one run of the engine does.
 pub const Invocation = struct {

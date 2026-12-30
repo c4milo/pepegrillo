@@ -199,7 +199,7 @@ fn number_of(tree: *const Ast, node: Node.Index) ?u64 {
 fn named_number(tree: *const Ast, name: []const u8) ?u64 {
     var found: ?u64 = null;
     for (0..tree.nodes.len) |index| {
-        const declaration = tree.fullVarDecl(@enumFromInt(@as(u32, @intCast(index)))) orelse continue;
+        const declaration = tree.fullVarDecl(@fromBackingInt(@intCast(@as(u32, @intCast(index))))) orelse continue;
         if (tree.tokenTag(declaration.ast.mut_token) != .keyword_const) continue;
         if (!std.mem.eql(u8, tree.tokenSlice(declaration.ast.mut_token + 1), name)) continue;
         const init_node = declaration.ast.init_node.unwrap() orelse return null;

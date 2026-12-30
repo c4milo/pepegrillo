@@ -217,7 +217,7 @@ const testing = std.testing;
 
 /// Parses `source` and hands the first statement of the first function's body to `read`.
 fn first_statement(source: [:0]const u8, read: fn (*const Ast, Node.Index) bool) !bool {
-    var tree = try Ast.parse(testing.allocator, source, .zig);
+    var tree = try Ast.parse(testing.allocator, source, .{});
     defer tree.deinit(testing.allocator);
     try testing.expectEqual(0, tree.errors.len);
     const body = tree.nodeData(tree.rootDecls()[0]).node_and_node[1];

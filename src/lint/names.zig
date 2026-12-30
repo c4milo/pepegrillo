@@ -66,7 +66,7 @@ pub fn matches(comptime namespace: type, comptime chain: []const u8) bool {
     const reached = comptime reach(namespace, holder);
     if (comptime !is_namespace(reached)) return false;
     inline for (comptime std.meta.declarations(reached)) |declaration| {
-        if (comptime std.mem.startsWith(u8, declaration.name, partial)) return true;
+        if (comptime std.mem.startsWith(u8, declaration, partial)) return true;
     }
     return false;
 }

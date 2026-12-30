@@ -24,13 +24,36 @@ pub fn run(
     var tree: Ast = undefined;
     var tree_pointer: ?*const Ast = null;
     if (paths.has_extension(path, paths.zig_extension)) {
-        tree = try Ast.parse(arena, source, .zig);
+        tree = try Ast.parse(arena, source, .{});
         try testing.expectEqual(0, tree.errors.len);
         tree_pointer = &tree;
     }
     try rule.check(&context, &.{ .path = path, .source = source, .tree = tree_pointer });
     context.findings.sort();
     return context.findings.items.items;
+}
+
+/// `text` written `count` times, end to end, as a string built at compile time. It takes the place
+/// of the `**` operator, which Zig 0.17 removed, in the fixtures of a test. It is inline so that a
+/// caller gets a value known at compile time.
+pub inline fn repeat(comptime text: []const u8, comptime count: usize) *const [text.len * count:0]u8 {
+    const repeated = comptime build: {
+        @setEvalBranchQuota(count + repeat_branch_quota_min);
+        var out: [text.len * count:0]u8 = @splat(0);
+        for (0..count) |index| @memcpy(out[index * text.len ..][0..text.len], text);
+        break :build out;
+    };
+    return &repeated;
+}
+
+/// The comptime branches `repeat` takes past one for each copy: the branch quota Zig sets by default.
+const repeat_branch_quota_min = 1000;
+
+test "repeat writes the text end to end, the count of times asked" {
+    try testing.expectEqualStrings("abab", repeat("ab", 2));
+    try testing.expectEqualStrings("", repeat("ab", 0));
+    try testing.expectEqual(0, repeat("x", 3)[3]);
+    try testing.expectEqual(1503, repeat("//\n", 501).len);
 }
 
 /// Checks the messages of `findings`, in sorted order, against `expected`.

@@ -8,6 +8,7 @@ const instructions = @import("instructions.zig");
 const baseline = @import("instructions_baseline.zig");
 const cachegrind = @import("instructions_cachegrind.zig");
 const engine = @import("instructions_run.zig");
+const harness = @import("../lint/harness.zig");
 const Context = @import("../context.zig").Context;
 
 const testing = std.testing;
@@ -116,13 +117,13 @@ test "check_config refuses a configuration the engine cannot run" {
         .{ .cases = &.{.{ .name = "a" }}, .threshold_per_mille = 1000 },
         .{ .cases = &.{.{ .name = "" }} },
         .{ .cases = &.{.{ .name = "cache hit" }} },
-        .{ .cases = &.{.{ .name = "a" ** 65 }} },
+        .{ .cases = &.{.{ .name = harness.repeat("a", 65) }} },
         .{ .cases = &.{ .{ .name = "a" }, .{ .name = "a" } } },
         .{ .cases = &.{.{ .name = "a" }}, .rounds = 0 },
         .{ .cases = &.{.{ .name = "a", .rounds = baseline.rounds_max + 1 }} },
     };
     inline for (refused) |config| try testing.expect(instructions.check_config(config) != null);
-    try testing.expectEqual(null, instructions.check_config(.{ .cases = &.{.{ .name = "a" ** 64, .rounds = 1 << 32 }} }));
+    try testing.expectEqual(null, instructions.check_config(.{ .cases = &.{.{ .name = harness.repeat("a", 64), .rounds = 1 << 32 }} }));
 }
 
 test "a rewrite writes every case's cost, and a check of the same code passes" {

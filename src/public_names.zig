@@ -23,7 +23,7 @@ fn first_difference(comptime namespace: type, comptime expected: []const []const
     const declarations = std.meta.declarations(namespace);
     std.debug.assert(declarations.len <= names_max);
     for (declarations) |declaration| {
-        if (!contains(expected, declaration.name)) return "exported and not listed: " ++ declaration.name;
+        if (!contains(expected, declaration)) return "exported and not listed: " ++ declaration;
     }
     for (expected) |name| {
         if (!declared(declarations, name)) return "listed and not exported: " ++ name;
@@ -38,9 +38,9 @@ fn contains(names: []const []const u8, wanted: []const u8) bool {
     return false;
 }
 
-fn declared(declarations: []const std.builtin.Type.Declaration, wanted: []const u8) bool {
+fn declared(declarations: []const [:0]const u8, wanted: []const u8) bool {
     for (declarations) |declaration| {
-        if (std.mem.eql(u8, declaration.name, wanted)) return true;
+        if (std.mem.eql(u8, declaration, wanted)) return true;
     }
     return false;
 }

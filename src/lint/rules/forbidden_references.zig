@@ -155,7 +155,7 @@ pub fn is_forbidden_method_call(
     if (!is_any_of(method, method_calls.methods_on_named_receivers)) return false;
     const receiver_name = ast.last_segment(receiver);
     for (method_calls.receiver_words) |word| {
-        if (std.ascii.indexOfIgnoreCase(receiver_name, word) != null) return true;
+        if (std.ascii.findIgnoreCase(receiver_name, word) != null) return true;
     }
     return false;
 }

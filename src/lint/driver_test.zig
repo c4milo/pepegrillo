@@ -203,7 +203,7 @@ test "--rule limits the dispatch to the named rules" {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const source: [:0]const u8 = "const page = 1;\n";
-    var tree = try Ast.parse(arena, source, .zig);
+    var tree = try Ast.parse(arena, source, .{});
     defer tree.deinit(arena);
 
     var linter = new_linter(arena);
