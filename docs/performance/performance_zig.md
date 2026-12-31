@@ -388,6 +388,31 @@ which the compiler runs.
   - Make the step of a test check its exit code.
   - A checked step that passed still prints its standard error under `failed command:`. The ` w`
     item in [Tests and mutations](#tests-and-mutations) tells more.
+- During a long step of `zig build`, other ready steps can wait although cores are idle.
+  - A thread that ends a step starts the steps that waited for it. When the number of busy threads
+    is at the limit, that thread runs the next step itself. Its other ready steps wait until that
+    step ends.
+  - The limit is one less than the number of cores, or the number in `-j`. The main thread is not in
+    that count, so `-j2` can run three steps at once.
+  - In a test build, eight steps took 1 second each and one took 8 seconds. With `-j2` the build
+    took 11 seconds, and two steps started only after the long one. With `-j8` it took 8 seconds.
+  - The ReleaseSafe tests of one project took 11 min 10 s on an x86-64 runner with 4 cores. For most
+    of that time, one or two compilers ran. With `-j16` they took 5 min 11 s.
+  - Twice the number of cores can be too few. With `-j8`, the same tests took 5 min 14 s on x86-64
+    but 13 min 1 s on aarch64. With `-j16` they took 6 min 29 s on aarch64, for the same CPU time.
+  - Give `-j` a number above the count of steps that can be ready at one time. That project uses
+    `-j32`. More compilers then run at once, so measure the peak memory too. There it went from 9 GB
+    to 12 GB on aarch64.
+  - To find this, print the running `zig` processes every 10 seconds during the build.
+    `--summary all` gives the time of each step, but not when it started.
+- Each `addTest` is a separate program, so Zig compiles the modules that it uses again. In
+  ReleaseSafe, that can add minutes to a test build.
+  - One project had six test programs that imported the same large module. One root file that
+    imports the six files made them one program. The time went from 15 min 9 s to 10 min 48 s on
+    x86-64, and from 16 min 50 s to 11 min 11 s on aarch64.
+  - Import each file inside a `test` block: `test { _ = @import("page_test.zig"); }`. Zig does not
+    run the tests of a file that only an unused constant imports.
+  - Compare the number of tests before and after.
 
 ## Clocks and the standard library
 
